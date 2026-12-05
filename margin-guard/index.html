@@ -292,12 +292,14 @@
     const REBUILD_AFTER_MS = 10 * 60 * 1000; // rebuild before use so the hour-long expiration stays fresh
     const ORDER_PAGE = 100;
 
-    // A poll is one get_objects: the account's statistics (liquid BTS), its known call orders, the feeds of
-    // the positions shown and chain time. The position list itself (get_call_orders_by_account) is re-read
-    // only on login, Refresh, after a send, when a known position closes, and every REDISCOVER_MS.
+    // A poll is two reads side by side: get_account_balances for liquid BTS, and one get_objects for the
+    // known call orders, the feeds of the positions shown and chain time. The position list itself
+    // (get_call_orders_by_account) is re-read only on login, Refresh, after a send, when a known position
+    // closes, and every REDISCOVER_MS. Liquid BTS is not read from the statistics object's core_in_balance:
+    // the chain updates that only at maintenance, so it lags by up to an hour.
     const state = {
       from: null,          // { name, id } from the desktop login
-      liquid: null,        // BigInt liquid BTS (statistics core_in_balance)
+      liquid: null,        // BigInt liquid BTS (get_account_balances, 1.3.0)
       opFee: null,         // BigInt op 3 fee (from 2.0.0, read once)
       orders: [],
       discoveredAt: 0,     // when the position list was last read
@@ -407,7 +409,6 @@
       const seq = ++loadSeq;
       if (!state.from) return;
       const accountId = state.from.id;
-      const statsId = M.statsIdOf(accountId);
       $('btn-refresh').disabled = true;
       try {
         let orders = state.orders;
@@ -419,20 +420,22 @@
             state.discoveredAt = Date.now();
           }
           const feedIds = M.bitassetIdsFor(orders, state.assets, minCollateral());
-          const ids = [statsId, '2.1.0', ...(state.opFee === null ? ['2.0.0'] : []), ...orders.map(o => o.id), ...feedIds];
-          const objs = await B95.rpc('get_objects', [ids]);
+          const ids = ['2.1.0', ...(state.opFee === null ? ['2.0.0'] : []), ...orders.map(o => o.id), ...feedIds];
+          const [objs, balances] = await Promise.all([
+            B95.rpc('get_objects', [ids]),
+            B95.rpc('get_account_balances', [accountId, [M.BTS]]),
+          ]);
           if (seq !== loadSeq) return;
           const byId = {};
           (objs || []).forEach(o => { if (o && o.id) byId[o.id] = o; });
           const live = orders.map(o => byId[o.id]).filter(Boolean);
           // A known position closed (or was margin-called away): re-read the list once in this load
           if (live.length !== orders.length && !rediscover) { rediscover = true; continue; }
-          const stats = byId[statsId];
-          if (!stats) throw new Error(`Account statistics ${statsId} not found`);
+          if (!Array.isArray(balances)) throw new Error(`Balances of ${accountId} not returned`);
           const dgp = byId['2.1.0'];
           if (dgp && dgp.time) state.chainTime = { ms: Date.parse(dgp.time + 'Z'), at: Date.now() };
           if (byId['2.0.0']) state.opFee = M.callOrderFee(byId['2.0.0']);
-          const liquid = BigInt(stats.core_in_balance || 0);
+          const liquid = M.liquidFrom(balances);
           const bitassets = {};
           feedIds.forEach(id => { if (byId[id]) bitassets[id] = byId[id]; });
           state.fetchedFeeds = new Set(feedIds);
@@ -625,15 +628,14 @@
       return state.request;
     }
 
-    // Once the wallet has it, reload when it confirms: liquid BTS (core_in_balance) falls and BTS in
-    // orders and collateral (total_core_in_orders) rises, both on the one statistics object
+    // Once the wallet has it, reload when it confirms: every top-up lowers the liquid BTS balance
     function sent() {
-      const statsId = state.from && M.statsIdOf(state.from.id);
-      if (!statsId) return;
+      const accountId = state.from && state.from.id;
+      if (!accountId) return;
       $('in-budget').value = '';
       recompute();
       BeetVault.watchAfterSend({
-        read: () => B95.rpc('get_objects', [[statsId]]).then(([s]) => (s ? `${s.core_in_balance}|${s.total_core_in_orders}` : '')),
+        read: () => B95.rpc('get_account_balances', [accountId, [M.BTS]]).then(BeetVault.balancesKey),
         onSettled: () => load(true),
       });
     }

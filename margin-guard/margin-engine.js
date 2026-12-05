@@ -306,10 +306,12 @@
     const debtIdsOf = (orders) => [...new Set((orders || []).map((o) => o.call_price && o.call_price.quote && o.call_price.quote.asset_id).filter(Boolean))];
 
     // ---------- what to read ----------
-    // An account's statistics object (2.6.N for account 1.2.N): core_in_balance is its liquid BTS
-    function statsIdOf(accountId) {
-        const m = /^1\.2\.(\d+)$/.exec(String(accountId || ""));
-        return m ? `2.6.${m[1]}` : null;
+    // Liquid BTS from get_account_balances (its 1.3.0 entry), as BigInt units. Not the statistics
+    // object's core_in_balance: the chain copies the balance there only at maintenance (hourly), so
+    // it can be far off within the hour.
+    function liquidFrom(balances) {
+        const row = (balances || []).find((b) => b && b.asset_id === BTS);
+        return row ? big(row.amount) : 0n;
     }
 
     // Bitasset data ids worth reading: only BTS-backed positions at or above the collateral threshold are
@@ -327,6 +329,6 @@
     return {
         BTS, BTS_PRECISION, UNIT, DEFAULT_MIN_COLLATERAL, BTS_FEE_RESERVE, MIN_TOPUP, WARN_LEVEL,
         formatUnits, parseAmount, btsPerDebt, feedOf, positionsFrom, viewOf, plan, spendable,
-        callOrderFee, callOrderUpdateOp, buildOps, debtIdsOf, statsIdOf, bitassetIdsFor
+        callOrderFee, callOrderUpdateOp, buildOps, debtIdsOf, liquidFrom, bitassetIdsFor
     };
 });
