@@ -243,6 +243,50 @@
         return true;
     }
 
+    /*
+     * After a request is handed to the wallet, the app's data (pool reserves, offer and wallet balances)
+     * is about to go stale: a second request built from it can carry a swap minimum the pool no longer
+     * pays, and the chain rejects the whole transaction. watchAfterSend calls read() now and then every
+     * pollMs; once a read differs from the first (the transaction confirmed), or timeoutMs passes (the
+     * wallet declined, or it's still pending), it calls onSettled(confirmed) so the app reloads and
+     * rebuilds. A failed read is retried on the next poll. One watch per page: a newer call supersedes
+     * this one, and so does calling the returned cancel().
+     */
+    const WATCH_POLL_MS = 3000;       // one BitShares block
+    const WATCH_TIMEOUT_MS = 120000;
+    let watchSeq = 0;
+
+    function watchAfterSend({ read, onSettled, pollMs = WATCH_POLL_MS, timeoutMs = WATCH_TIMEOUT_MS }) {
+        const run = ++watchSeq;
+        const live = () => run === watchSeq;
+        const until = Date.now() + timeoutMs;
+        const attempt = () => Promise.resolve().then(read).then((v) => ({ ok: true, v }), () => ({ ok: false }));
+        (async () => {
+            let before = await attempt();
+            let confirmed = false;
+            while (live() && Date.now() < until) {
+                await new Promise((r) => setTimeout(r, pollMs));
+                if (!live()) return;
+                const now = await attempt();
+                if (!live()) return;
+                if (!now.ok) continue;
+                if (!before.ok) { before = now; continue; } // no baseline yet: this read becomes it
+                if (now.v !== before.v) { confirmed = true; break; }
+            }
+            if (live()) {
+                watchSeq++; // settled: nothing left to cancel
+                try { onSettled(confirmed); } catch (e) { if (typeof console !== "undefined") console.error(e); }
+            }
+        })();
+        return function cancel() { if (live()) watchSeq++; };
+    }
+
+    // get_account_balances (or any [{asset_id, amount}] list) as one comparable string, zeros left out
+    function balancesKey(list) {
+        return (list || []).filter((b) => b && String(b.amount) !== "0")
+            .map((b) => `${b.asset_id}:${b.amount}`).sort().join(",");
+    }
+
     return {
         DEFAULT_SCHEME,
         DEFAULT_EXPIRE_SECONDS,
@@ -261,6 +305,10 @@
         getDeeplink,
         deeplinkLength,
         deeplinkFits,
-        launchDeeplink
+        launchDeeplink,
+        WATCH_POLL_MS,
+        WATCH_TIMEOUT_MS,
+        watchAfterSend,
+        balancesKey
     };
 });

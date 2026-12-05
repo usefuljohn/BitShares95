@@ -1026,6 +1026,11 @@
         <text x="24" y="18" font-size="4" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">Au</text>
         <path d="M7 24h18m-4-2l3 2-3 2" stroke="#FFF" stroke-width="1" fill="none" stroke-linecap="round"/>
       </svg>`,
+      marginguard: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
+        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
+        <path d="M16 5l9 3.5v6.5c0 5.5-3.8 9.6-9 11.5-5.2-1.9-9-6-9-11.5V8.5z" fill="#2B4C7E" stroke="#88C0D0" stroke-width="1"/>
+        <path d="M11 17h3l1.5-4 2 7 1.5-3h2" stroke="#FBBF24" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`,
       transfer: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
         <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
         <rect x="4" y="4" width="24" height="24" rx="1.5" fill="#111827" stroke="#1E2D45" stroke-width="0.75"/>
@@ -1046,6 +1051,9 @@
       { id: 'creditflow', title: 'CreditFlow', windowTitle: 'BitShares95 CreditFlow - Global TVL & Collateral Tracker', emoji: '🏦',
         icon: ICONS.creditflow, src: 'bitshares-creditflow/index.html', size: [960, 620], menu: 'credit',
         status: ['bitshares-creditflow/index.html', 'Credit Offers & Collateral'], public: true },
+      { id: 'marginguard', title: 'Margin Guard', windowTitle: 'Margin Guard - Collateral Top-Up for Your Margin Positions (Op 3)', emoji: '🛡',
+        icon: ICONS.marginguard, src: 'margin-guard/index.html', size: [1000, 680], menu: 'builders',
+        status: ['margin-guard/index.html', 'Your BTS-backed margin positions · Spread liquid BTS as collateral · Op 3'], public: true },
       { id: 'clilite', title: 'Pool Stats Lite', windowTitle: 'Pool Stats Lite - BTC Depth & LP Valuation', emoji: '📋',
         icon: ICONS.clilite, src: 'cli-lite/index.html', size: [960, 620], menu: 'pools',
         status: ['cli-lite/index.html', 'BTC Pool Depth · BTC Compare · Swap & Deposit Tx'], public: true },

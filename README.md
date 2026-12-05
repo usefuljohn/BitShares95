@@ -18,6 +18,7 @@ that opens in its own window on the desktop.
 | ioBanker Gateway | IOB.XRP / IOB.XLM deposit addresses with your memo and balances |
 | ioBanker LP PPS | Fee yield per LP share for the ioBanker pools |
 | Transfer | Asset transfer builder |
+| Margin Guard | Your BTS-backed margin positions, with top-ups that add collateral only |
 
 ## How it works
 

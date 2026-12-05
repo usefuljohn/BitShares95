@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="../shared/fonts.css">
+  <title>Margin Guard - Collateral Top-Up for Your Margin Positions (Op 3)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0b0f1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --surface3: #212c45;
+      --border: #1e2d45;
+      --border2: #2d3f60;
+      --accent: #88c0d0;
+      --green: #34d399;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --text: #eceff4;
+      --text-dim: #d8dee9;
+      --text-mute: #9aa3b5;
+      --mono: var(--font-mono);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --tr: 180ms ease;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px 18px; }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      background: rgba(11, 15, 26, 0.94);
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: blur(10px);
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, #2b4c7e 0%, #b45309 100%);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; color: #fff; flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    .brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+    .brand-sub { font-size: 11px; color: var(--text-mute); }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; color: var(--text-dim);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 3px 10px; white-space: nowrap;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-mute); }
+    .status-pill.connected .status-dot { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-pill.connecting .status-dot { background: var(--yellow); }
+    .status-pill.offline .status-dot { background: var(--red); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 14px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .card-title { font-size: 13px; font-weight: 700; }
+
+    .label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--text-mute);
+    }
+    .from-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .from-name { font-size: 14px; font-weight: 700; }
+    .from-id { font-size: 11px; font-family: var(--mono); color: var(--text-mute); }
+    .stats { display: flex; gap: 22px; flex-wrap: wrap; }
+    .stat .v { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+    .stat .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-mute); }
+
+    input[type=text] {
+      min-width: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 6px 9px;
+      outline: none;
+    }
+    input[type=text]:focus { border-color: var(--accent); }
+    input[type=text]:disabled { opacity: 0.5; }
+    input.bad { border-color: var(--red); }
+    .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); }
+    .w-num { width: 140px; }
+    .w-cr { width: 70px; }
+
+    .btn {
+      font-family: inherit;
+      font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      transition: var(--tr);
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface3); border-color: var(--accent); color: #fff; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #2b4c7e; border-color: #3b82f6; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #3b82f6; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    /* Positions table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child { padding-left: 10px; }
+    th:last-child, td:last-child { padding-right: 10px; }
+    th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-mute); background: var(--surface2); font-weight: 700; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    tr:last-child td { border-bottom: none; }
+    td.num { font-family: var(--mono); }
+    td .sub { display: block; font-size: 10px; color: var(--text-mute); font-family: var(--mono); }
+    tr.off td { opacity: 0.45; }
+    tr.off td:first-child { opacity: 1; }
+    .sym { font-weight: 700; }
+    .add { color: var(--accent); font-weight: 700; }
+    .ok { color: var(--green); }
+    .warn { color: var(--yellow); }
+    .bad-t { color: var(--red); font-weight: 700; }
+    .empty { padding: 18px; text-align: center; color: var(--text-mute); font-size: 13px; }
+    .notes { list-style: none; margin-top: 8px; font-size: 11px; color: var(--text-mute); display: flex; flex-direction: column; gap: 2px; }
+
+    .plan-grid { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; }
+    .radio { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .summary { font-size: 13px; line-height: 1.6; margin-top: 12px; }
+    .summary strong { color: var(--accent); }
+    .msgs { list-style: none; margin-top: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .msgs li.err { color: var(--red); }
+    .msgs li.err::before { content: "✕ "; }
+    .msgs li.warn { color: var(--yellow); }
+    .msgs li.warn::before { content: "⚠ "; }
+    .msgs li.info { color: var(--text-mute); }
+    .hint { font-size: 11px; color: var(--text-mute); margin-top: 10px; }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; font-size: 12px; color: var(--text-mute); }
+    pre {
+      margin-top: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      max-height: 260px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    @media (max-width: 560px) {
+      .wrap { padding: 12px 16px; }
+      .plan-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap header-inner" style="padding-top:0;padding-bottom:0">
+      <div class="brand">
+        <div class="brand-icon">🛡</div>
+        <div>
+          <div class="brand-name">Margin Guard</div>
+          <div class="brand-sub">Your BTS-backed margin positions · collateral top-up · Op 3</div>
+        </div>
+      </div>
+      <div class="status-pill connecting" id="node-pill"><span class="status-dot"></span><span id="node-text">Connecting...</span></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <div class="from-box">
+        <div>
+          <div class="from-name" id="from-name">Not logged in</div>
+          <div class="from-id" id="from-id">Log in on the desktop to see your positions</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="st-liquid">—</div><div class="k">Liquid BTS</div></div>
+          <div class="stat"><div class="v" id="st-locked">—</div><div class="k">BTS in shown positions</div></div>
+          <div class="stat"><div class="v" id="st-count">—</div><div class="k">Positions shown</div></div>
+        </div>
+        <button class="btn" id="btn-login" type="button">Login</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">Margin positions</div>
+        <div class="inline">
+          <label for="in-min">Collateral from</label>
+          <input type="text" id="in-min" class="w-num" value="1,000,000" inputmode="decimal" autocomplete="off" spellcheck="false" />
+          <span>BTS</span>
+          <button class="btn" id="btn-refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th title="Include in the plan">Use</th>
+              <th>Debt asset</th>
+              <th>Collateral</th>
+              <th>Debt</th>
+              <th title="Collateral ratio at the median feed, and the maintenance ratio">CR (MCR)</th>
+              <th title="How far BTS can fall against the debt asset before a margin call">Headroom</th>
+              <th title="Debt asset per BTS at which the position is margin-called">Call price</th>
+              <th title="Target collateral ratio, kept as it is">TCR</th>
+              <th>Add BTS</th>
+              <th>After</th>
+            </tr>
+          </thead>
+          <tbody id="rows"><tr><td colspan="10" class="empty">Log in on the desktop to load your positions.</td></tr></tbody>
+        </table>
+      </div>
+      <ul class="notes" id="notes"></ul>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div class="card-title">Top-up plan</div></div>
+      <div class="plan-grid">
+        <label class="label" for="in-budget">BTS to add</label>
+        <div class="inline">
+          <input type="text" id="in-budget" class="w-num" inputmode="decimal" placeholder="0" autocomplete="off" spellcheck="false" />
+          <button class="btn" id="btn-max" type="button" disabled>Max</button>
+          <span id="budget-out"></span>
+        </div>
+        <span class="label">Spread</span>
+        <div class="inline">
+          <label class="radio"><input type="radio" name="mode" value="even" checked /> Even out: lift the weakest positions to one level</label>
+          <label class="radio"><input type="radio" name="mode" value="target" /> Up to CR</label>
+          <input type="text" id="in-target" class="w-cr" value="2.00" inputmode="decimal" autocomplete="off" spellcheck="false" />
+          <span>x, weakest first</span>
+        </div>
+      </div>
+      <div class="summary" id="summary">Enter how much BTS to add.</div>
+      <ul class="msgs" id="msgs"></ul>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-sign" type="button" disabled>Sign in Beet</button>
+        <button class="btn" id="btn-download" type="button" disabled>Download JSON</button>
+        <button class="btn" id="btn-copy" type="button" disabled>Copy JSON</button>
+      </div>
+      <div class="hint" id="signer-hint">Nothing is signed here. Each position gets one call_order_update that adds collateral only: debt is unchanged and its target collateral ratio is kept. Try a small amount on one position first and confirm it on chain.</div>
+      <details>
+        <summary>Request JSON</summary>
+        <pre id="json-preview">—</pre>
+      </details>
+    </section>
+  </main>
+
+  <script src="../shared/b95-bridge.js"></script>
+  <script src="../shared/beetvault.js"></script>
+  <script src="margin-engine.js"></script>
+  <script>
+    const M = window.MarginEngine;
+    const $ = (id) => document.getElementById(id);
+    const POLL_MS = 30000;
+    const REDISCOVER_MS = 5 * 60 * 1000;     // look for positions opened elsewhere this often
+    const REBUILD_AFTER_MS = 10 * 60 * 1000; // rebuild before use so the hour-long expiration stays fresh
+    const ORDER_PAGE = 100;
+
+    // A poll is one get_objects: the account's statistics (liquid BTS), its known call orders, the feeds of
+    // the positions shown and chain time. The position list itself (get_call_orders_by_account) is re-read
+    // only on login, Refresh, after a send, when a known position closes, and every REDISCOVER_MS.
+    const state = {
+      from: null,          // { name, id } from the desktop login
+      liquid: null,        // BigInt liquid BTS (statistics core_in_balance)
+      opFee: null,         // BigInt op 3 fee (from 2.0.0, read once)
+      orders: [],
+      discoveredAt: 0,     // when the position list was last read
+      assets: {},          // asset id -> asset object (static, cached)
+      bitassets: {},       // bitasset data id -> object, from the last poll
+      fetchedFeeds: new Set(), // bitasset ids the last poll read
+      chainTime: null,     // { ms, at }: chain time at local time `at`
+      positions: [],
+      excluded: new Set(), // position ids left out of the plan
+      dataKey: '',
+      loadError: null,
+      loaded: false,
+      result: null,
+      request: null,
+      requestBuiltAt: 0,
+    };
+    let loadSeq = 0, buildSeq = 0;
+
+    const fmtBts = (u, digits = 0) => M.formatUnits(u, M.BTS_PRECISION, { digits });
+    const fmtDebt = (u, p) => M.formatUnits(u, p, { digits: Math.min(p, 4) }).replace(/\.?0+$/, '');
+    const pct = (x) => (Number.isFinite(x) ? `${x.toFixed(1)}%` : '—');
+    // Headroom above the margin-call line, or how far under it the collateral is
+    const headText = (v, short = false) => (v.level >= 1 ? `${pct(v.headroomPct)} headroom` : `${pct((1 - v.level) * 100)} under ${short ? 'line' : 'the call line'}`);
+    const crx = (x) => (Number.isFinite(x) ? `${x.toFixed(3)}x` : '—');
+    const sig = (x) => (Number.isFinite(x) && x > 0 ? (x >= 1 ? x.toFixed(4) : x.toPrecision(4)) : '—');
+    const headClass = (view) => (view.level <= 1 ? 'bad-t' : view.headroomPct < 5 ? 'bad-t' : view.headroomPct < 20 ? 'warn' : 'ok');
+    const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+    function el(tag, attrs = {}, ...kids) {
+      const e = document.createElement(tag);
+      Object.entries(attrs).forEach(([k, v]) => { if (k === 'class') e.className = v; else if (k === 'title') e.title = v; else e.setAttribute(k, v); });
+      kids.flat().forEach(k => e.append(k instanceof Node ? k : document.createTextNode(String(k))));
+      return e;
+    }
+
+    // ── Node pill ───────────────────────────────────────────────
+    function updateNodeStatus(node) {
+      if (!node) return;
+      const pill = $('node-pill');
+      pill.className = 'status-pill';
+      if (node.status === 'online') {
+        pill.classList.add('connected');
+        $('node-text').textContent = `Node: ${node.latencyMs ? node.latencyMs + 'ms' : 'Online'}`;
+      } else if (node.status === 'connecting') {
+        pill.classList.add('connecting');
+        $('node-text').textContent = 'Connecting...';
+      } else if (node.status === 'standalone') {
+        pill.classList.add('connected');
+        $('node-text').textContent = 'Standalone';
+      } else {
+        pill.classList.add('offline');
+        $('node-text').textContent = 'Node Offline';
+      }
+    }
+
+    // ── Account (locked to the desktop login) ───────────────────
+    function setFrom(account) {
+      const same = state.from && account && state.from.id === account.id;
+      state.from = account && account.id ? { name: account.name, id: account.id } : null;
+      $('from-name').textContent = state.from ? state.from.name : 'Not logged in';
+      $('from-id').textContent = state.from ? state.from.id : (B95.embedded ? 'Log in on the desktop to see your positions' : 'Open Margin Guard from the desktop and log in');
+      $('btn-login').textContent = state.from ? 'Change' : 'Login';
+      $('btn-login').disabled = !B95.embedded;
+      if (same) return; // context updates (node latency etc.) keep the plan
+      Object.assign(state, { liquid: null, orders: [], positions: [], bitassets: {}, fetchedFeeds: new Set(), discoveredAt: 0, dataKey: '', loaded: false, loadError: null });
+      state.excluded.clear();
+      recompute();
+      load(true);
+    }
+
+    // ── Chain reads ─────────────────────────────────────────────
+    async function readOrders(accountId) {
+      const all = new Map();
+      let start = M.BTS;
+      for (let page = 0; page < 20; page++) {
+        const rows = (await B95.rpc('get_call_orders_by_account', [accountId, start, ORDER_PAGE])) || [];
+        rows.forEach(o => all.set(o.id, o));
+        if (rows.length < ORDER_PAGE) break;
+        const last = M.debtIdsOf([rows[rows.length - 1]])[0];
+        if (!last || last === start) break;
+        start = last; // the next page starts at (and repeats) the last debt asset
+      }
+      return [...all.values()];
+    }
+
+    const keyOf = (orders, liquid, bitassets) => JSON.stringify([
+      liquid && liquid.toString(),
+      orders.map(o => [o.id, String(o.collateral), String(o.debt), o.target_collateral_ratio]),
+      Object.values(bitassets).map(b => [b.id, b.median_feed, b.current_maintenance_collateralization, b.current_feed_publication_time]),
+    ]);
+
+    // The position list, and the asset objects (symbol, precision, bitasset id) it newly needs
+    async function discover(accountId) {
+      const orders = await readOrders(accountId);
+      const missing = M.debtIdsOf(orders).filter(id => !state.assets[id]);
+      if (missing.length) (await B95.rpc('get_objects', [missing])).forEach(a => { if (a) state.assets[a.id] = a; });
+      return orders;
+    }
+
+    function minCollateral() {
+      const r = M.parseAmount($('in-min').value || '0');
+      return r.ok ? r.units : M.DEFAULT_MIN_COLLATERAL;
+    }
+
+    // force: re-read the position list now (login, Refresh, after a send)
+    async function load(force = false) {
+      const seq = ++loadSeq;
+      if (!state.from) return;
+      const accountId = state.from.id;
+      const statsId = M.statsIdOf(accountId);
+      $('btn-refresh').disabled = true;
+      try {
+        let orders = state.orders;
+        let rediscover = force || !state.loaded || Date.now() - state.discoveredAt > REDISCOVER_MS;
+        for (let pass = 0; pass < 2; pass++) {
+          if (rediscover) {
+            orders = await discover(accountId);
+            if (seq !== loadSeq) return;
+            state.discoveredAt = Date.now();
+          }
+          const feedIds = M.bitassetIdsFor(orders, state.assets, minCollateral());
+          const ids = [statsId, '2.1.0', ...(state.opFee === null ? ['2.0.0'] : []), ...orders.map(o => o.id), ...feedIds];
+          const objs = await B95.rpc('get_objects', [ids]);
+          if (seq !== loadSeq) return;
+          const byId = {};
+          (objs || []).forEach(o => { if (o && o.id) byId[o.id] = o; });
+          const live = orders.map(o => byId[o.id]).filter(Boolean);
+          // A known position closed (or was margin-called away): re-read the list once in this load
+          if (live.length !== orders.length && !rediscover) { rediscover = true; continue; }
+          const stats = byId[statsId];
+          if (!stats) throw new Error(`Account statistics ${statsId} not found`);
+          const dgp = byId['2.1.0'];
+          if (dgp && dgp.time) state.chainTime = { ms: Date.parse(dgp.time + 'Z'), at: Date.now() };
+          if (byId['2.0.0']) state.opFee = M.callOrderFee(byId['2.0.0']);
+          const liquid = BigInt(stats.core_in_balance || 0);
+          const bitassets = {};
+          feedIds.forEach(id => { if (byId[id]) bitassets[id] = byId[id]; });
+          state.fetchedFeeds = new Set(feedIds);
+          state.loadError = null;
+          const key = keyOf(live, liquid, bitassets);
+          if (!force && state.loaded && key === state.dataKey) return; // nothing changed: keep the built request
+          Object.assign(state, { orders: live, liquid, bitassets, dataKey: key, loaded: true });
+          state.positions = M.positionsFrom({ callOrders: live, assets: state.assets, bitassets, now: chainNowMs() });
+          recompute();
+          return;
+        }
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        state.loadError = err.message || String(err);
+        recompute();
+      } finally {
+        if (seq === loadSeq) $('btn-refresh').disabled = false;
+      }
+    }
+
+    // Chain time from the last poll, carried forward by this computer's clock
+    const chainNowMs = () => (state.chainTime ? state.chainTime.ms + (Date.now() - state.chainTime.at) : Date.now());
+
+    // Lowering the threshold shows positions whose feeds the last poll didn't read: read them now
+    const loadFeedsSoon = debounce(() => load(), 150);
+
+    // ── Inputs ──────────────────────────────────────────────────
+    function readInputs() {
+      const minR = M.parseAmount($('in-min').value || '0');
+      $('in-min').classList.toggle('bad', !minR.ok);
+      const minCollateral = minR.ok ? minR.units : M.DEFAULT_MIN_COLLATERAL;
+      const mode = document.querySelector('input[name=mode]:checked').value;
+      const targetText = $('in-target').value.trim();
+      const targetCr = Number(targetText);
+      const targetOk = mode !== 'target' || (/^\d+(\.\d+)?$/.test(targetText) && targetCr >= 1 && targetCr <= 20);
+      $('in-target').classList.toggle('bad', !targetOk);
+      const budgetText = $('in-budget').value.trim();
+      const budgetR = budgetText ? M.parseAmount(budgetText) : null;
+      $('in-budget').classList.toggle('bad', !!budgetR && !budgetR.ok);
+      return { minCollateral, mode, targetCr, targetOk, budgetText, budgetR };
+    }
+
+    // ── Derive the plan, table and request ──────────────────────
+    function clearRequest() {
+      buildSeq++;
+      state.request = null;
+      ['btn-sign', 'btn-download', 'btn-copy'].forEach(id => { $(id).disabled = true; });
+      $('json-preview').textContent = '—';
+    }
+
+    function addMsg(text, cls) { $('msgs').append(el('li', { class: cls }, text)); }
+
+    function recompute() {
+      clearRequest();
+      $('msgs').textContent = '';
+      const inp = readInputs();
+      const { from } = state;
+
+      const btsBacked = state.positions.filter(p => p.btsBacked && p.debt > 0n);
+      const large = btsBacked.filter(p => p.collateral >= inp.minCollateral);
+      const shown = large.filter(p => p.eligible);
+      const included = shown.filter(p => !state.excluded.has(p.id));
+      const unpriced = large.filter(p => p.pending);
+      if (state.loaded && M.bitassetIdsFor(state.orders, state.assets, inp.minCollateral).some(id => !state.fetchedFeeds.has(id))) loadFeedsSoon();
+      const fee = state.opFee || 0n;
+      const max = state.liquid === null ? 0n : M.spendable(state.liquid, fee, Math.max(1, included.length));
+
+      $('st-liquid').textContent = state.liquid === null ? '—' : fmtBts(state.liquid);
+      $('st-locked').textContent = state.loaded ? fmtBts(shown.reduce((s, p) => s + p.collateral, 0n)) : '—';
+      $('st-count').textContent = state.loaded ? `${shown.length} of ${state.positions.length}` : '—';
+      $('btn-max').disabled = !from || max <= 0n || !included.length;
+      $('budget-out').textContent = state.liquid === null ? '' : `max ${fmtBts(max, 2)} BTS (100 BTS stays for fees)`;
+      $('budget-out').className = '';
+
+      // The plan, when the inputs allow one
+      let budget = 0n, result = null, budgetError = null;
+      if (inp.budgetR && inp.budgetR.ok) budget = inp.budgetR.units;
+      else if (inp.budgetR) budgetError = inp.budgetR.error;
+      if (!budgetError && budget > max) budgetError = `More than the ${fmtBts(max, 2)} BTS that can be added (liquid BTS less the 100 BTS fee reserve).`;
+      if (budget > 0n && !budgetError && inp.targetOk && included.length) {
+        result = M.plan(included, budget, { mode: inp.mode, targetCr: inp.targetCr });
+      }
+      state.result = result;
+      renderTable(shown, result);
+      renderNotes(btsBacked, large, unpriced, inp.minCollateral);
+
+      if (!from) { $('summary').textContent = 'Log in on the desktop to see your positions.'; return; }
+      if (state.loadError) { $('summary').textContent = ''; addMsg(`Couldn't load positions: ${state.loadError}`, 'err'); return; }
+      if (!state.loaded) { $('summary').textContent = 'Loading positions…'; return; }
+      if (!shown.length) { $('summary').textContent = 'No BTS-backed positions at or above the collateral threshold.'; return; }
+      if (!included.length) { $('summary').textContent = 'Tick at least one position to include it in the plan.'; return; }
+      if (budgetError) { $('summary').textContent = ''; addMsg(budgetError, 'err'); return; }
+      if (!inp.targetOk) { $('summary').textContent = ''; addMsg('Enter a target collateral ratio between 1 and 20.', 'err'); return; }
+      if (!result) { $('summary').textContent = 'Enter how much BTS to add.'; return; }
+
+      const gaining = result.rows.filter(r => r.add > 0n);
+      result.warnings.forEach(w => addMsg(w, 'warn'));
+      if (!gaining.length) {
+        $('summary').textContent = inp.mode === 'target'
+          ? `Every included position is already at ${inp.targetCr.toFixed(2)}x or above.`
+          : 'That amount is too small to be worth a top-up (each one is at least 1 BTS).';
+        return;
+      }
+      const weakest = gaining.reduce((a, r) => (r.after.level < a.after.level ? r : a), gaining[0]);
+      const s = $('summary');
+      s.textContent = '';
+      s.append('Add ', el('strong', {}, `${fmtBts(result.spent, 2)} BTS`), ` across ${gaining.length} position${gaining.length > 1 ? 's' : ''}`);
+      if (inp.mode === 'even') s.append(', lifting each to ', el('strong', {}, headText({ level: result.level, headroomPct: (1 - 1 / result.level) * 100 })));
+      else s.append(` toward ${inp.targetCr.toFixed(2)}x, weakest first`);
+      s.append(`. The weakest topped-up position ends at ${crx(weakest.after.cr)} on ${weakest.position.symbol} (${headText(weakest.after)}).`);
+      if (result.unspent > 0n) s.append(` ${fmtBts(result.unspent, 2)} BTS stays in the wallet.`);
+      if (state.opFee !== null) addMsg(`Network fee about ${fmtBts(state.opFee * BigInt(gaining.length), 2)} BTS (${gaining.length} × op 3); BeetVault sets it.`, 'info');
+
+      buildRequest(result);
+    }
+
+    function renderTable(shown, result) {
+      const tbody = $('rows');
+      tbody.textContent = '';
+      if (!state.from || !state.loaded || !shown.length) {
+        const text = !state.from ? 'Log in on the desktop to load your positions.'
+          : !state.loaded ? (state.loadError ? 'Positions could not be loaded.' : 'Loading positions…')
+          : state.positions.length ? 'No BTS-backed positions at or above the collateral threshold.' : 'This account has no margin positions.';
+        tbody.append(el('tr', {}, el('td', { colspan: 10, class: 'empty' }, text)));
+        return;
+      }
+      const rowById = new Map(((result && result.rows) || []).map(r => [r.position.id, r]));
+      shown.slice().sort((a, b) => a.level - b.level).forEach(p => {
+        const r = rowById.get(p.id) || { add: 0n, after: p };
+        const off = state.excluded.has(p.id);
+        const box = el('input', { type: 'checkbox' });
+        box.checked = !off;
+        box.addEventListener('change', () => { if (box.checked) state.excluded.delete(p.id); else state.excluded.add(p.id); recompute(); });
+        // Under the line: the BTS that would bring it back to the line
+        const toLine = p.level < 1 ? BigInt(Math.ceil(Number(p.collateral) * (1 / p.level - 1))) : 0n;
+        const headroom = p.level <= 1
+          ? [el('span', { class: 'bad-t', title: 'At or under the margin-call line' }, 'margin call'),
+             el('span', { class: 'sub', title: 'BTS that brings it back to the margin-call line' }, `+${fmtBts(toLine)} to line`)]
+          : [el('span', { class: headClass(p) }, pct(p.headroomPct))];
+        const after = r.add > 0n
+          ? [el('span', { class: headClass(r.after) }, crx(r.after.cr)), el('span', { class: 'sub' }, headText(r.after, true))]
+          : ['—'];
+        tbody.append(el('tr', { class: off ? 'off' : '' },
+          el('td', {}, box),
+          el('td', {}, el('span', { class: 'sym' }, p.symbol), el('span', { class: 'sub' }, `${p.debtId} · ${p.id}${p.feedExpired ? ' · feed expired' : ''}`)),
+          el('td', { class: 'num' }, fmtBts(p.collateral)),
+          el('td', { class: 'num' }, fmtDebt(p.debt, p.precision)),
+          el('td', { class: 'num' }, crx(p.cr), el('span', { class: 'sub' }, `MCR ${p.feed.mcr.toFixed(2)}x`)),
+          el('td', { class: 'num' }, ...headroom),
+          el('td', { class: 'num' }, sig(p.callPrice), el('span', { class: 'sub' }, `feed ${sig(p.feedPrice)}`)),
+          el('td', { class: 'num' }, p.tcr === null ? '—' : `${(p.tcr / 1000).toFixed(2)}x`),
+          el('td', { class: 'num' }, r.add > 0n ? el('span', { class: 'add' }, `+${fmtBts(r.add, 2)}`) : '—'),
+          el('td', { class: 'num' }, ...after),
+        ));
+      });
+    }
+
+    function renderNotes(btsBacked, large, unpriced, minCollateral) {
+      const notes = $('notes');
+      notes.textContent = '';
+      if (!state.loaded) return;
+      const below = btsBacked.length - large.length;
+      if (below > 0) notes.append(el('li', {}, `${below} smaller BTS-backed position${below > 1 ? 's' : ''} under ${fmtBts(minCollateral)} BTS not shown: lower the threshold to include ${below > 1 ? 'them' : 'it'}.`));
+      if (unpriced.length) notes.append(el('li', {}, `Reading the price feeds of ${unpriced.length} more position${unpriced.length > 1 ? 's' : ''}…`));
+      // Not BTS-backed, or shown-size positions without a usable feed
+      state.positions.filter(p => !p.eligible && !p.pending && (!p.btsBacked || p.collateral >= minCollateral))
+        .forEach(p => notes.append(el('li', {}, `${p.symbol} (${p.id}): ${p.note}, so it isn't listed.`)));
+      notes.append(el('li', {}, 'Call price is the debt asset per BTS at which the chain margin-calls the position, from the median feed.'));
+    }
+
+    // Chain time comes from the last poll (it reads 2.1.0), so building needs no call of its own
+    function buildRequest(result) {
+      const ops = M.buildOps(state.from.id, result);
+      if (!ops.length) return;
+      state.request = BeetVault.buildRequest(ops, { appName: 'Margin Guard', expiration: BeetVault.expirationFrom(new Date(chainNowMs())) });
+      state.requestBuiltAt = Date.now();
+      $('json-preview').textContent = BeetVault.requestJson(state.request);
+      const fits = BeetVault.deeplinkFits(state.request);
+      $('btn-sign').disabled = !fits;
+      $('btn-sign').title = fits ? '' : 'Too long for a wallet deeplink: use Download JSON';
+      if (!fits) addMsg(`${ops.length} top-ups are too long for a Sign in Beet link; use Download JSON and upload it in BeetVault.`, 'info');
+      ['btn-download', 'btn-copy'].forEach(id => { $(id).disabled = false; });
+      $('signer-hint').textContent = `Nothing is signed here. In BeetVault, pick ${state.from.name} (${state.from.id}) before signing. ` +
+        'Each position gets one call_order_update that adds collateral only: debt is unchanged and its target collateral ratio is kept.';
+    }
+
+    // A request left on screen for a while is rebuilt first so its expiration is fresh
+    async function freshRequest() {
+      if (state.request && Date.now() - state.requestBuiltAt > REBUILD_AFTER_MS && state.result) buildRequest(state.result);
+      return state.request;
+    }
+
+    // Once the wallet has it, reload when it confirms: liquid BTS (core_in_balance) falls and BTS in
+    // orders and collateral (total_core_in_orders) rises, both on the one statistics object
+    function sent() {
+      const statsId = state.from && M.statsIdOf(state.from.id);
+      if (!statsId) return;
+      $('in-budget').value = '';
+      recompute();
+      BeetVault.watchAfterSend({
+        read: () => B95.rpc('get_objects', [[statsId]]).then(([s]) => (s ? `${s.core_in_balance}|${s.total_core_in_orders}` : '')),
+        onSettled: () => load(true),
+      });
+    }
+
+    // ── Events ──────────────────────────────────────────────────
+    $('in-budget').addEventListener('input', recompute);
+    $('in-target').addEventListener('input', recompute);
+    $('in-min').addEventListener('input', debounce(recompute, 250));
+    document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', recompute));
+    $('btn-refresh').addEventListener('click', () => load(true));
+    $('btn-login').addEventListener('click', () => B95.login());
+
+    $('btn-max').addEventListener('click', () => {
+      const shown = state.positions.filter(p => p.eligible && p.collateral >= readInputs().minCollateral && !state.excluded.has(p.id));
+      const max = M.spendable(state.liquid || 0n, state.opFee || 0n, Math.max(1, shown.length));
+      $('in-budget').value = M.formatUnits(max, M.BTS_PRECISION);
+      recompute();
+    });
+
+    $('btn-sign').addEventListener('click', async () => {
+      const request = await freshRequest();
+      if (!request || !BeetVault.launchDeeplink(request)) return;
+      B95.notify('Margin Guard', 'Sent the collateral top-up to your Beet wallet for signing.');
+      sent();
+    });
+
+    $('btn-download').addEventListener('click', async () => {
+      const request = await freshRequest();
+      if (!request) return;
+      if (BeetVault.downloadRequest(request, `margin-guard_${state.from.name}_${Date.now()}.json`, { signer: state.from.name })) sent();
+    });
+
+    $('btn-copy').addEventListener('click', async () => {
+      const request = await freshRequest();
+      if (request) BeetVault.copyText(BeetVault.requestJson(request), 'Request JSON');
+    });
+
+    // ── Boot ────────────────────────────────────────────────────
+    let lastNodeStatus = null;
+    B95.onContext(({ account, node }) => {
+      updateNodeStatus(node);
+      setFrom(account);
+      // A load that failed before the node came online is retried as soon as it does
+      const status = node && node.status;
+      if (status === 'online' && lastNodeStatus !== 'online' && state.from && state.loadError) load(true);
+      lastNodeStatus = status;
+    });
+    setInterval(() => { if (state.from && B95.visible()) load(); }, POLL_MS);
+  </script>
+</body>
+</html>
