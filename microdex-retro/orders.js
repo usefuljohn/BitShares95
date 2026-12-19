@@ -178,8 +178,112 @@
         return { rows, base: baseSum, quote: quoteSum };
     }
 
+    /*
+     * The best resting order on each side of the pair, from get_limit_orders: its exact on-chain price
+     * as integer units { base, quote } (base = the asset traded, quote = the currency), or null for an
+     * empty side. ask = lowest price selling base; bid = highest price buying base.
+     */
+    function topOfBook(limitOrders, baseId, quoteId) {
+        let ask = null, bid = null;
+        for (const o of limitOrders || []) {
+            const sb = o.sell_price.base, sq = o.sell_price.quote;
+            if (sb.asset_id === baseId && sq.asset_id === quoteId) {
+                const p = { base: BigInt(sb.amount), quote: BigInt(sq.amount) };
+                if (!ask || p.quote * ask.base < ask.quote * p.base) ask = p;
+            } else if (sb.asset_id === quoteId && sq.asset_id === baseId) {
+                const p = { base: BigInt(sq.amount), quote: BigInt(sb.amount) };
+                if (!bid || p.quote * bid.base > bid.quote * p.base) bid = p;
+            }
+        }
+        return { ask, bid };
+    }
+
+    /*
+     * Whether an order of `rung` units ({ base, quote }) fills at once against `top` (topOfBook) instead
+     * of resting: a buy at or above the best ask, a sell at or below the best bid. Equal prices match.
+     */
+    function crossesBook(side, rung, top) {
+        if (side === "buy") return !!(top && top.ask) && rung.quote * top.ask.base >= top.ask.quote * rung.base;
+        if (side === "sell") return !!(top && top.bid) && rung.quote * top.bid.base <= top.bid.quote * rung.base;
+        throw new Error(`Unknown order side "${side}"`);
+    }
+
+    /*
+     * The most aggressive price an order of `amount` base can have and still rest on the book: the
+     * highest buy below the best ask, or the lowest sell above the best bid, after limitOrderOp's
+     * rounding. The shortest such decimal. null when that side of the book is empty or no price fits.
+     */
+    function edgePrice({ side, amount, base, quote, top }) {
+        const other = side === "buy" ? top && top.ask : top && top.bid;
+        if (!other) return null;
+        const baseUnits = toUnits(amount, base.prec);
+        if (baseUnits <= 0n) return null;
+        // The quote units the order may hold: one short of the resting order's price, or one past it
+        const exact = other.quote * baseUnits;
+        const target = side === "buy"
+            ? (exact + other.base - 1n) / other.base - 1n
+            : exact / other.base + 1n;
+        if (target <= 0n) return null;
+        // price = target / 10^quote.prec / amount; walk the decimals until the order rounds to target
+        const da = parseDecimal(amount);
+        for (let s = 0; s <= 40; s++) {
+            const num = target * 10n ** BigInt(da.scale + s);
+            const den = da.n * 10n ** BigInt(quote.prec);
+            const n = side === "buy" ? num / den : (num + den - 1n) / den;
+            if (n <= 0n) continue;
+            const price = formatDecimal(n, s);
+            if (productUnits(amount, price, quote.prec) === target) return price;
+        }
+        return null;
+    }
+
+    /*
+     * One price step inside the spread for an order of `amount` base, after limitOrderOp's rounding:
+     * a buy just above the best bid, a sell just below the best ask, so it is first in line on its
+     * side. null when that side of the book is empty, or when no such price rests (the spread is
+     * narrower than one step for this order size).
+     */
+    function insidePrice({ side, amount, base, quote, top }) {
+        if (side !== "buy" && side !== "sell") throw new Error(`Unknown order side "${side}"`);
+        // Just past the own side's best price is edgePrice seen from the other side
+        const price = edgePrice({ side: side === "buy" ? "sell" : "buy", amount, base, quote, top });
+        if (price === null) return null;
+        const units = { base: toUnits(amount, base.prec), quote: productUnits(amount, price, quote.prec) };
+        return crossesBook(side, units, top) ? null : price;
+    }
+
+    /*
+     * The price an order of `units` ({ base, quote }) holds on chain, quote per base, rounded half up
+     * to `scale` decimals. exact: false when the ratio has more decimals than that.
+     */
+    function chainPrice(units, base, quote, scale) {
+        const num = BigInt(units.quote) * 10n ** BigInt(base.prec + scale);
+        const den = BigInt(units.base) * 10n ** BigInt(quote.prec);
+        return { price: formatDecimal(roundDiv(num, den), scale), exact: num % den === 0n };
+    }
+
+    /*
+     * `value` moved by one unit of its last decimal (dir +1 or -1), keeping that many decimals:
+     * "0.0371" -> "0.0372" / "0.0370". null for an empty value or a result at or below zero.
+     */
+    function nudgePrice(value, dir) {
+        if (String(value).trim() === "") return null;
+        const d = parseDecimal(value);
+        const n = d.n + BigInt(dir > 0 ? 1 : -1);
+        if (n <= 0n) return null;
+        if (d.scale === 0) return n.toString();
+        const s = n.toString().padStart(d.scale + 1, "0");
+        return s.slice(0, -d.scale) + "." + s.slice(-d.scale);
+    }
+
     return {
         MAX_LADDER_STEPS,
+        topOfBook,
+        crossesBook,
+        edgePrice,
+        insidePrice,
+        chainPrice,
+        nudgePrice,
         parseDecimal,
         formatDecimal,
         toUnits,

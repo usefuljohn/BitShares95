@@ -285,10 +285,27 @@
 
     @media (max-width: 768px) {
       .pool-grid { grid-template-columns: 1fr; }
-      .control-card { flex-direction: column; align-items: stretch; }
+      /* nowrap: a wrapping column sizes its line to the widest group, not to the card */
+      .control-card { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+      /* The snapshot list may be narrower than its longest option */
+      .control-group { min-width: 0; }
+      .select-input { min-width: 0; max-width: 100%; flex: 1 1 200px; }
       .footer-bar { flex-direction: column; align-items: stretch; }
     }
+    /* Phones: the node status and refresh go under the title, and the header scrolls away
+       instead of keeping a third of the screen */
+    @media (max-width: 640px) {
+      header { position: static; }
+      .header-inner { flex-wrap: wrap; }
+    }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .yield-stat-label { font-size: 11px; }
+      sub { font-size: 0.85em; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 

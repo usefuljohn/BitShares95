@@ -1,0 +1,133 @@
+/* Desktop window theme: the dark palette Margin Guard and CreditFlow use.
+   Series colours keep their roles: blue = circulating, orange = reserve (the dataviz palette's
+   dark-mode steps, checked against this surface). */
+:root {
+  color-scheme: dark;
+  --page: #0b0f1a;
+  --surface: #111827;
+  --text-primary: #eceff4;
+  --text-secondary: #9aa3b5;
+  --grid: #1e2d45;
+  --border: #1e2d45;
+  --wash: rgba(136, 192, 208, 0.06);
+  --link: #88c0d0;
+  --tag-fill: #212c45;
+  --tag-line: #2d3f60;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --critical: #f87171;
+  --mine: rgba(251, 191, 36, 0.12);
+  --mine-edge: #fbbf24;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1080px; margin: 0 auto; padding: 12px 16px 20px; }
+
+h1 { font-size: 24px; font-weight: 600; margin: 0; }
+h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin: 4px 0 0; min-height: 1.45em; overflow-wrap: anywhere; }
+.note { color: var(--text-secondary); font-size: 13px; margin: 16px 0 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Controls: one row above everything they scope */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 10px 0 12px; }
+.controls label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+select, button {
+  font: inherit; font-size: 14px; color: var(--text-primary);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px;
+}
+button { cursor: pointer; font-weight: 600; }
+button:hover:not(:disabled) { background: var(--wash); }
+button:disabled, select:disabled { opacity: 0.6; cursor: default; }
+:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+/* Error banner: critical status keeps an icon and a label, never colour alone */
+.banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--critical);
+  border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px;
+}
+.banner[hidden] { display: none; }
+.banner-icon {
+  flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--critical); color: #0b0f1a; font-weight: 700; font-size: 13px;
+  display: grid; place-items: center;
+}
+#error-text { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Refetch keeps the frame: hold the previous render, dimmed */
+main { transition: opacity 0.15s; }
+main.is-loading { opacity: 0.55; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px 18px; margin-bottom: 14px;
+}
+
+/* Stat tiles */
+/* minmax(190px) keeps all four tiles on one row in the 960 px window */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #0d1321; }
+.tile-label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.tile-value { font-family: var(--font-mono); font-size: 26px; font-weight: 600; line-height: 1.2; margin: 6px 0 4px; }
+.tile-detail { color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+
+/* Thin segmented bar: one whole (max supply), two parts, 2px surface gap */
+.split { display: flex; gap: 2px; height: 8px; margin-top: 18px; }
+.seg { height: 100%; min-width: 0; }
+.seg:first-child { border-radius: 4px 0 0 4px; }
+.seg:last-child { border-radius: 0 4px 4px 0; }
+.s-circ { background: var(--series-1); }
+.s-res { background: var(--series-2); }
+.is-empty .split .seg { flex: 1 1 0; background: var(--grid); }
+
+/* Rich list */
+.rich-msg { margin: 12px 0 0; font-size: 14px; }
+.rich-msg[hidden] { display: none; }
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+table.rich { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rich th {
+  text-align: left; font-weight: 500; font-size: 12px; color: var(--text-secondary);
+  padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap;
+}
+.rich td { padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.rich tbody tr:hover { background: var(--wash); }
+.rich .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rich td.num { font-family: var(--font-mono); font-size: 13px; }
+.rich tbody tr.is-mine { background: var(--mine); box-shadow: inset 3px 0 0 var(--mine-edge); }
+.rich td.rank { color: var(--text-secondary); }
+.rich a { color: var(--link); text-decoration: none; }
+.rich a:hover { text-decoration: underline; }
+.bar-col { width: 30%; min-width: 120px; }
+/* Account tags: neutral inks, never a series colour. Solid = confirmed, outlined + "?" = guessed */
+.tag {
+  display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px;
+  font-size: 11px; font-weight: 500; line-height: 17px; vertical-align: 1px;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.note .tag { margin-left: 0; }
+.tag-confirmed { background: var(--tag-fill); color: var(--text-primary); }
+.tag-hint { border-color: var(--tag-line); color: var(--text-secondary); }
+code { font-family: var(--font-mono); font-size: 12px; }
+.bar-track { height: 8px; }
+.bar { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+
+@media (max-width: 640px) {
+  .bar-col, .rich td.bar-cell, .rich .cum { display: none; }
+  .rich th, .rich td { padding: 7px 6px; }
+  .tile-value { font-size: 22px; }
+}
+
+.foot { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }

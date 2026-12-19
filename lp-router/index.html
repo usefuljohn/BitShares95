@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="../shared/fonts.css">
-  <title>LP Compound Router v1.0.0 — BitShares95</title>
+  <title>LP Compound Router v1.0.0 — DaoStreet Workstation</title>
   <style>
     :root {
       --bg: #070c17;
@@ -108,7 +108,10 @@
     }
 
     @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
+      /* minmax(0, …): a column may be narrower than its widest select, so nothing pushes past the edge */
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .col-left, .col-right, .card, .form-group { min-width: 0; }
+      .layout select, .layout input { width: 100%; min-width: 0; }
     }
 
     .card {
@@ -437,7 +440,21 @@
       justify-content: space-between;
       align-items: center;
     }
+
+    /* Phones: the header wraps and the page edges tighten */
+    @media (max-width: 640px) {
+      header { flex-wrap: wrap; padding: 10px 12px; }
+      .layout { padding: 10px; gap: 10px; }
+    }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .route-hop-pill, .route-tag-best, .node-tag, .hop-pool-id, .stat-label { font-size: 11px; }
+      /* two labels drawn with inline sizes */
+      [style*="font-size:10px"], [style*="font-size:9px"] { font-size: 11px !important; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 
@@ -607,7 +624,7 @@
   </main>
 
   <footer>
-    <span>BitShares95 • LP Compound Router v1.0.0</span>
+    <span>DaoStreet Workstation • LP Compound Router v1.0.0</span>
     <span id="footerInfo">Known Pools: 12 • Active Hubs: BTS, TWENTIX, BTWTY</span>
   </footer>
 
@@ -1127,6 +1144,7 @@
         B95.notify('LP Swap Deeplink', `Sent multi-hop swap to Beet wallet for ${$('input-account').value.trim()}.`);
       }
       log(`Dispatched deeplink (${BeetVault.getWalletScheme()}://) to Beet.`, 'success');
+      reloadAfterSend(currentRequest);
     }
 
     function downloadJson() {
@@ -1139,12 +1157,30 @@
       const filename = `lp_swap_${from}_to_${to}_${Date.now()}.json`;
       if (!BeetVault.downloadRequest(currentRequest, filename)) return;
       log(`Downloaded transaction JSON as ${filename}.`, 'success');
+      reloadAfterSend(currentRequest);
     }
 
     function copyJson() {
       if (!currentRequest) return;
-      BeetVault.copyText(BeetVault.requestJson(currentRequest))
-        .then(ok => ok && log('Transaction JSON copied to clipboard.', 'success'));
+      const request = currentRequest;
+      BeetVault.copyText(BeetVault.requestJson(request))
+        .then(ok => { if (ok) { log('Transaction JSON copied to clipboard.', 'success'); reloadAfterSend(request); } });
+    }
+
+    // The route's minimums come from pool states the sent swap is about to move. The 15 s poll would
+    // catch up, but reload as soon as it confirms (the signer's balances change), or after BeetVault's
+    // timeout, so a swap signed right after doesn't reuse them
+    function reloadAfterSend(request) {
+      const [signerId] = BeetVault.signerIds(request);
+      if (!signerId) return;
+      BeetVault.watchAfterSend({
+        read: () => B95.rpc('get_account_balances', [signerId, []], { api: 0 }).then(BeetVault.balancesKey),
+        onSettled: async () => {
+          await fetchPoolStates();
+          await calculateOptimalRoutes();
+          if (currentAccount && currentAccount.id === signerId) loadAccountBalances(signerId);
+        }
+      });
     }
 
     function copyDeeplink() {

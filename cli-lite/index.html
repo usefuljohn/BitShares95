@@ -280,7 +280,18 @@
 
     footer { border-top: 1px solid var(--border); padding: 20px 0; margin-top: 40px; font-size: 12px; color: var(--text-mute); }
     .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+    /* Phones: the status pill and refresh button wrap under the title */
+    @media (max-width: 640px) {
+      .header-inner { flex-wrap: wrap; }
+    }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .badge, .tag { font-size: 11px; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 
@@ -294,7 +305,7 @@
       </div>
     </div>
     <div class="header-right">
-      <span class="node-select" id="nodeLabel" title="Node connection (shared with the BitShares95 desktop)">—</span>
+      <span class="node-select" id="nodeLabel" title="Node connection (shared with the BitShares Workstation desktop)">—</span>
       <div class="status-pill connecting" id="statusPill">
         <div class="status-dot"></div>
         <span id="statusText">Connecting</span>
@@ -1047,17 +1058,35 @@
     renderTable();
   });
 
-  $('refreshBtn').addEventListener('click', () => {
+  // Reload every pool, then point an open transaction modal at the reloaded pool and rebuild its
+  // request: its swap minimum or deposit pairing was worked out from the reserves as they were
+  async function reloadPools() {
     cache.clear();
-    loadAllData();
-  });
+    await loadAllData();
+    if (!activeModalPool || $('tx-modal').style.display !== 'flex') return;
+    const fresh = poolStats.find(x => x.id === activeModalPool.id);
+    if (fresh) activeModalPool = fresh;
+    calculateModalTx();
+  }
+
+  // Once a sent transaction confirms (the signer's balances change), or after BeetVault's timeout,
+  // reload so the next one is built from the reserves it left
+  function reloadAfterSend(request) {
+    const [accountId] = BeetVault.signerIds(request);
+    if (!accountId) return;
+    BeetVault.watchAfterSend({
+      read: () => callRPC('database', 'get_account_balances', [accountId, []]).then(BeetVault.balancesKey),
+      onSettled: () => reloadPools()
+    });
+  }
+
+  $('refreshBtn').addEventListener('click', () => reloadPools());
 
   // Auto-refresh every minute while the page is visible, the node is up and no load is running
   setInterval(() => {
     const btn = $('refreshBtn');
     if (!B95.visible() || btn.disabled || btn.classList.contains('spinning') || poolStats.length === 0) return;
-    cache.clear();
-    loadAllData();
+    reloadPools();
   }, 60000);
 
   $('btn-export-json').addEventListener('click', () => {
@@ -1083,6 +1112,7 @@
       btn.textContent = 'Copied!';
       btn.classList.add('copied');
       setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+      reloadAfterSend(modalRequest);
     } catch {}
   });
 
@@ -1091,12 +1121,13 @@
     const acct = $('modal-account').value.trim();
     if (!BeetVault.launchDeeplink(modalRequest)) return;
     if (window.B95) B95.notify('Beet Deeplink', `Opened pool transaction in Beet wallet for ${acct}.`);
+    reloadAfterSend(modalRequest);
   });
 
   $('btn-download-modal-json').addEventListener('click', () => {
     if (!modalRequest) return;
     const filename = `bts-pool-tx-${activeModalPool?.id || 'op'}-${Date.now()}.json`;
-    BeetVault.downloadRequest(modalRequest, filename, { signer: $('modal-account').value.trim() });
+    if (BeetVault.downloadRequest(modalRequest, filename, { signer: $('modal-account').value.trim() })) reloadAfterSend(modalRequest);
   });
 
   setInterval(() => { $('footer-time').textContent = new Date().toUTCString(); }, 1000);

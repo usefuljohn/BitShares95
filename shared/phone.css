@@ -1,0 +1,42 @@
+/*
+ * Touch-screen rules every app links after its own styles:
+ *   <link rel="stylesheet" href="../shared/phone.css">
+ *
+ * - Text boxes at 16px: iOS Safari zooms the whole page into a smaller one when it's tapped.
+ * - Controls at least 44px tall (Apple's guide; Android's is 48dp): buttons, selects, text boxes, tabs.
+ * - Check boxes and radio buttons at least 20px.
+ *
+ * Only on touch screens (pointer: coarse: phones and tablets, Android and iOS alike), so app windows
+ * on the desktop keep their compact controls at any width. Layout for narrow screens, such as
+ * stacking columns, stays in each app's own media queries.
+ *
+ * :not(#\#) raises a rule to an id's specificity without matching anything less, so these win over
+ * app rules such as #amount { font-size: 13px }. No app sets a text box above 16px, so none shrinks.
+ */
+@media (pointer: coarse) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=color]):not([type=file]):not(#\#),
+  select:not(#\#):not(.\#),
+  textarea:not(#\#):not(.\#) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  button:not(#\#):not(.\#),
+  [role=button]:not(#\#):not(.\#),
+  [role=tab]:not(#\#):not(.\#),
+  summary:not(#\#):not(.\#) {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  input[type=checkbox]:not(#\#),
+  input[type=radio]:not(#\#) {
+    min-width: 20px;
+    min-height: 20px;
+  }
+}

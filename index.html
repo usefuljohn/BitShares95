@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="shared/fonts.css">
-  <title>BitShares95</title>
+  <title>DaoStreet Workstation</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%232e3440' stroke='%2388c0d0' stroke-width='2'/%3E%3Cpath d='M10 20l6-9 6 9z' fill='none' stroke='%23eceff4' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='11' r='2.4' fill='%2388c0d0'/%3E%3Ccircle cx='10' cy='20' r='2.4' fill='%23a3be8c'/%3E%3Ccircle cx='22' cy='20' r='2.4' fill='%23ebcb8b'/%3E%3C/svg%3E">
   <style>
     /* Palette after Nord (MIT, arcticicestudio). Fonts are open (OFL/Apache) when
@@ -387,6 +387,189 @@
       gap: 4px;
     }
 
+    /* Executive Desktop 3D Widgets (Credit 3D & Silver 3D Portfolio Vault) */
+    #exec-3d-widget,
+    #exec-silver3d-widget {
+      position: fixed;
+      bottom: calc(var(--taskbar-h) + 14px);
+      right: 14px;
+      z-index: 4500;
+      width: 286px;
+      overflow: hidden;
+      border: 1.5px solid rgba(56, 189, 248, 0.58);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.18);
+      transition: opacity 0.2s ease, transform 0.2s ease, right 0.2s ease;
+    }
+    #exec-silver3d-widget {
+      border-color: rgba(203, 213, 225, 0.68);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(203, 213, 225, 0.22);
+    }
+    #exec-3d-widget.desktop-layer {
+      z-index: 15;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    #exec-silver3d-widget.desktop-layer {
+      z-index: 15;
+      border-color: rgba(203, 213, 225, 0.42);
+    }
+    #exec-3d-widget.hidden,
+    #exec-silver3d-widget.hidden {
+      display: none !important;
+    }
+    #exec-3d-widget .win-titlebar,
+    #exec-silver3d-widget .win-titlebar {
+      cursor: default;
+      background: linear-gradient(90deg, #2e3440, #3b4252);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.32);
+    }
+    #exec-silver3d-widget .win-titlebar {
+      border-bottom-color: rgba(203, 213, 225, 0.35);
+    }
+    .exec-3d-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .exec-3d-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .exec-3d-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 172px;
+      background: radial-gradient(circle at 50% 50%, #1e293b 0%, #0b0f19 90%);
+      border: 1px solid #1e2d45;
+      border-radius: 5px;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .exec-3d-canvas-wrap:active {
+      cursor: grabbing;
+    }
+    #exec-3d-canvas,
+    #exec-silver3d-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .exec-3d-canvas-badge {
+      position: absolute;
+      top: 6px;
+      left: 7px;
+      font-size: 10px;
+      font-family: var(--font-mono, monospace);
+      font-weight: 700;
+      color: rgba(248, 250, 252, 0.85);
+      background: rgba(15, 23, 42, 0.78);
+      padding: 2px 6px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+      letter-spacing: 0.3px;
+    }
+    .exec-3d-readout {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 2px 4px;
+    }
+    .exec-3d-main-stat {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .exec-3d-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono, monospace);
+      color: #ebcb8b;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .exec-3d-val.silver-val {
+      font-size: 17px;
+      color: #34d399;
+    }
+    .exec-3d-cr-badge {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono, monospace);
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .exec-3d-cr-badge.silver-oz {
+      color: #e2e8f0;
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(203, 213, 225, 0.35);
+    }
+    .exec-3d-cr-badge.good {
+      color: #34d399;
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+    .exec-3d-cr-badge.warn {
+      color: #f59e0b;
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    .exec-3d-cr-badge.bad {
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .exec-3d-sub-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--font-mono, monospace);
+      color: var(--fg-dim);
+    }
+    .exec-3d-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 5px;
+      margin-top: 2px;
+    }
+    .exec-3d-launch-btn {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--fg-dim);
+      background: transparent;
+      border: 1px solid var(--border-light, #4c566a);
+      border-radius: 3px;
+      padding: 1px 7px;
+      cursor: pointer;
+    }
+    .exec-3d-launch-btn:hover {
+      background: var(--bg3);
+      color: var(--fg);
+      border-color: var(--accent);
+    }
 
     /* Toast */
     .toast {
@@ -541,7 +724,9 @@
     }
 
     @media (max-width: 640px) {
-      #brand-widget {
+      #brand-widget,
+      #exec-3d-widget,
+      #exec-silver3d-widget {
         display: none !important;
       }
     }
@@ -732,6 +917,27 @@
       border-color: #000;
     }
 
+    .mac-phone-link {
+      display: block;
+      margin-top: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: #3b4252;
+    }
+    /* Phones and tablets: the phone version is a full-width button, and the wallet list fits the dialog */
+    @media (max-width: 640px), (pointer: coarse) {
+      .mac-phone-link {
+        padding: 12px;
+        border-radius: 6px;
+        background: #2e3440;
+        color: #eceff4;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .mac-select { max-width: 100%; min-width: 0; }
+    }
+
     /* Executive Mode Theme Accents */
     body.executive-mode .brand-name span:not(.exec-pill) {
       color: #ebcb8b; /* Gold accent */
@@ -777,7 +983,7 @@
   <div id="mac-login-overlay" class="mac-login-overlay hidden">
     <div class="mac-dialog" role="dialog" aria-modal="true" aria-labelledby="mac-dialog-title">
       <div class="mac-titlebar">
-        <span class="mac-title-plate" id="mac-dialog-title">Welcome to BitShares95</span>
+        <span class="mac-title-plate" id="mac-dialog-title">Welcome to DaoStreet OS</span>
       </div>
       <div class="mac-dialog-body">
         <div class="mac-banner">
@@ -785,7 +991,7 @@
             <use href="#logo"/>
           </svg>
           <div>
-            <div class="mac-banner-title">BitShares95</div>
+            <div class="mac-banner-title">DaoStreet Workstation</div>
             <div class="mac-banner-sub">Log in with your BitShares account or proceed as Guest.</div>
           </div>
         </div>
@@ -818,6 +1024,7 @@
               </div>
             </div>
           </div>
+          <a class="mac-phone-link" href="mobile.html">On a phone? Open the phone version ›</a>
         </form>
       </div>
     </div>
@@ -830,8 +1037,8 @@
       <button class="title-btn" id="btn-close-brand" title="Hide (app menu &gt; Show Desktop Panel brings it back)" aria-label="Hide panel">–</button>
     </div>
     <div class="brand-body">
-      <svg class="brand-logo" viewBox="0 0 32 32" style="width: 40px; height: 40px;" aria-hidden="true"><use href="#logo"/></svg>
-      <div class="brand-name"><span>BitShares95</span></div>
+      <img class="brand-logo" src="daostreet-logo.webp" alt="daostreet" style="width: 170px; height: auto; max-height: 40px; object-fit: contain;">
+      <div class="brand-name"><span>Workstation</span></div>
       <div class="brand-meta">
         <div style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 26px;">
           <span>Account: <strong id="brand-account">Not logged in</strong></span>
@@ -842,6 +1049,77 @@
     </div>
   </div>
 
+  <!-- Executive 3D Credit vs. Collateral Widget -->
+  <div id="exec-3d-widget" class="panel hidden">
+    <div class="win-titlebar" id="exec-3d-header">
+      <span class="exec-3d-title-wrap">
+        🥧 <span id="exec-3d-title">3D Credit &amp; Collateral</span>
+        <span class="exec-pill" style="font-size: 8px; padding: 1px 4px; margin-left: 2px;">EXEC</span>
+      </span>
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <button class="title-btn" id="exec-3d-pin-btn" title="Pin above windows / Send to desktop layer" aria-label="Toggle Always on Top" style="font-size: 10px; width: auto; padding: 0 4px;">📌</button>
+        <button class="title-btn" id="exec-3d-mode-btn" title="Cycle View: Credit vs. Collateral (2-Tier) / Collateral / Credit" aria-label="Cycle View Mode" style="font-size: 9px; width: auto; padding: 0 5px; font-weight: 700;">DUAL</button>
+        <button class="title-btn" id="exec-3d-close-btn" title="Hide (Start Menu &gt; Show 3D Credit &amp; Collateral brings it back)" aria-label="Hide 3D Credit &amp; Collateral">–</button>
+      </div>
+    </div>
+    <div class="exec-3d-body">
+      <div class="exec-3d-canvas-wrap" id="exec-3d-canvas-wrap" title="Drag horizontally to spin • Scroll wheel to tilt • Double-click to open Credit 3D">
+        <canvas id="exec-3d-canvas" width="268" height="172"></canvas>
+        <div id="exec-3d-canvas-badge" class="exec-3d-canvas-badge">Credit vs. Collateral</div>
+      </div>
+      <div class="exec-3d-readout">
+        <div class="exec-3d-main-stat">
+          <span class="exec-3d-val" id="exec-3d-grand-total">$0 vs $0</span>
+          <span class="exec-3d-cr-badge" id="exec-3d-cr">CR: —</span>
+        </div>
+        <div class="exec-3d-sub-bar" id="exec-3d-sub-bar">
+          <span id="exec-3d-credit-stat" style="color: #38bdf8;">Credit: $0</span>
+          <span>·</span>
+          <span id="exec-3d-collat-stat" style="color: #34d399;">Collat: $0</span>
+        </div>
+        <div class="exec-3d-footer">
+          <span id="exec-3d-age">Snap: —</span>
+          <button id="exec-3d-open-app" class="exec-3d-launch-btn" title="Open full Credit 3D application">Credit 3D ↗</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Executive 3D Portfolio Vault Widget (Silver Ingot Representation) -->
+  <div id="exec-silver3d-widget" class="panel hidden">
+    <div class="win-titlebar" id="exec-silver3d-header">
+      <span class="exec-3d-title-wrap">
+        🪙 <span id="exec-silver3d-title">3D Portfolio Vault</span>
+        <span class="exec-pill" style="font-size: 8px; padding: 1px 4px; margin-left: 2px;">EXEC</span>
+      </span>
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <button class="title-btn" id="exec-silver3d-pin-btn" title="Pin above windows / Send to desktop layer" aria-label="Toggle Always on Top" style="font-size: 10px; width: auto; padding: 0 4px;">📌</button>
+        <button class="title-btn" id="exec-silver3d-mode-btn" title="Cycle View: By Asset / By Portfolio" aria-label="Cycle View Mode" style="font-size: 9px; width: auto; padding: 0 5px; font-weight: 700;">ASSET</button>
+        <button class="title-btn" id="exec-silver3d-close-btn" title="Hide (Start Menu &gt; Show 3D Portfolio Vault brings it back)" aria-label="Hide 3D Portfolio Vault">–</button>
+      </div>
+    </div>
+    <div class="exec-3d-body">
+      <div class="exec-3d-canvas-wrap" id="exec-silver3d-canvas-wrap" title="Drag horizontally to spin • Scroll wheel to tilt • Double-click to open Silver 3D">
+        <canvas id="exec-silver3d-canvas" width="268" height="172"></canvas>
+        <div id="exec-silver3d-canvas-badge" class="exec-3d-canvas-badge">.999 Ingots · Asset</div>
+      </div>
+      <div class="exec-3d-readout">
+        <div class="exec-3d-main-stat">
+          <span class="exec-3d-val silver-val" id="exec-silver3d-total-usd">$0</span>
+          <span class="exec-3d-cr-badge silver-oz" id="exec-silver3d-oz-badge">0 oz Ag</span>
+        </div>
+        <div class="exec-3d-sub-bar" id="exec-silver3d-sub-bar">
+          <span id="exec-silver3d-spot-stat" style="color: #ebcb8b;">Spot: $—/oz</span>
+          <span>·</span>
+          <span id="exec-silver3d-ingot-stat" style="color: #cbd5e1;">100 oz bars</span>
+        </div>
+        <div class="exec-3d-footer">
+          <span id="exec-silver3d-age">Snap: —</span>
+          <button id="exec-silver3d-open-app" class="exec-3d-launch-btn" title="Open full Silver 3D application">Silver 3D ↗</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Desktop icons: built from APPS -->
   <div class="desktop-grid" id="desktop-icons"></div>
@@ -867,8 +1145,8 @@
   <template id="tpl-about">
     <div class="dialog-body">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <svg class="brand-logo" viewBox="0 0 32 32" style="width: 28px; height: 28px;" aria-hidden="true"><use href="#logo"/></svg>
-        <div class="brand-name"><span>BitShares95</span>
+        <img class="brand-logo" src="daostreet-logo.webp" alt="daostreet" style="width: 120px; height: auto; max-height: 28px; object-fit: contain;">
+        <div class="brand-name"><span>Workstation</span>
           <span class="hint" style="font-weight: normal;" id="about-version"></span></div>
       </div>
       <div>A desktop for BitShares DEX tools. Each app runs in its own window and shares the desktop's node connection and account.</div>
@@ -910,186 +1188,9 @@
   </div>
 
   <script src="shared/b95-bridge.js"></script>
+  <script src="shared/apps.js"></script>
   <script>
-    const DESKTOP_NAME = 'BitShares95';
-    const DESKTOP_VERSION = '1.1';
-
-    // =========================================================================
-    // APPS: every desktop icon, start menu entry and window comes from here.
-    //
-    // To add a standalone HTML app, add one entry:
-    //   { id: 'myapp', title: 'My App', emoji: '🚀', icon: ICONS.generic,
-    //     src: 'my-app/index.html', size: [880, 580] }
-    //
-    // Fields:
-    //   id          unique key (window id is "win-<id>")
-    //   title       icon label, start menu and taskbar text
-    //   windowTitle title bar text (defaults to title)
-    //   emoji       small icon for title bar, taskbar and start menu
-    //   icon        32x32 SVG markup for the desktop icon
-    //   src         HTML app loaded in a window (iframe)
-    //   url         external link opened in a new browser tab instead
-    //   template    id of a <template> for built-in windows
-    //   size        [width, height] default window size; height 'auto' fits content
-    //   resizable   default true; false also hides maximize
-    //   dialog      only a close button, never in the taskbar
-    //   desktop     false hides the desktop icon
-    //   menu        start menu group: 'pools' | 'credit' | 'builders' | 'portfolio' | 'games' | 'links' | 'system' | false
-    //   status      [left, right] status bar text for src apps
-    //   server      true: needs server.py (shown only when its API answers, so a
-    //               public copy on a plain web host leaves it out)
-    //   public      true: include this src app in the public copy (build_public.py
-    //               drops every other src app's entry, icon and folder there)
-    //
-    // Apps can include shared/b95-bridge.js to read the logged-in account,
-    // use the desktop's node connection and raise notifications.
-    // =========================================================================
-    const ICONS = {
-      microdex: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="3" width="28" height="22" rx="2" fill="#202020" stroke="#000" stroke-width="1.5"/>
-        <rect x="4" y="5" width="24" height="18" fill="#050505"/>
-        <polyline points="6,18 12,12 18,15 26,7" fill="none" stroke="#00FF88" stroke-width="2"/>
-        <rect x="6" y="8" width="4" height="3" fill="#00E5FF"/>
-        <path d="M12 25h8v3h-8z" fill="#808080"/>
-        <line x1="8" y1="28" x2="24" y2="28" stroke="#000" stroke-width="2"/></svg>`,
-      pools: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="3" y="4" width="26" height="24" rx="2" fill="#1E293B" stroke="#000" stroke-width="1.5"/>
-        <circle cx="16" cy="15" r="9" fill="#00A4E4" stroke="#FFF" stroke-width="1"/>
-        <path d="M9 16c2-3 4 3 7 0s5 3 7 0" stroke="#FFF" stroke-width="1.5" fill="none"/>
-        <rect x="6" y="21" width="5" height="5" fill="#38BDF8"/>
-        <rect x="13" y="19" width="5" height="7" fill="#60A5FA"/>
-        <rect x="20" y="17" width="5" height="9" fill="#22C55E"/></svg>`,
-      node: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="3" y="5" width="26" height="18" rx="1" fill="#C0C0C0" stroke="#000" stroke-width="1.5"/>
-        <rect x="6" y="8" width="20" height="12" fill="#000"/>
-        <path d="M13 23h6v4h-6z" fill="#808080"/>
-        <line x1="9" y1="27" x2="23" y2="27" stroke="#000" stroke-width="2"/>
-        <path d="M10 14l6-4v3h4v2h-4v3l-6-4z" fill="#00FF00"/></svg>`,
-      creditflow: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0F172A" stroke="#000" stroke-width="1.5"/>
-        <polygon points="16,6 5,12 27,12" fill="#E2E8F0" stroke="#000" stroke-width="1"/>
-        <rect x="7" y="13" width="3" height="9" fill="#94A3B8" stroke="#000" stroke-width="0.75"/>
-        <rect x="12" y="13" width="3" height="9" fill="#94A3B8" stroke="#000" stroke-width="0.75"/>
-        <rect x="17" y="13" width="3" height="9" fill="#94A3B8" stroke="#000" stroke-width="0.75"/>
-        <rect x="22" y="13" width="3" height="9" fill="#94A3B8" stroke="#000" stroke-width="0.75"/>
-        <rect x="4" y="22" width="24" height="3" fill="#E2E8F0" stroke="#000" stroke-width="1"/>
-        <circle cx="16" cy="9.5" r="1.5" fill="#38BDF8"/>
-      </svg>`,
-      clilite: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="3" width="28" height="26" rx="2" fill="#111827" stroke="#000" stroke-width="1.5"/>
-        <rect x="2" y="3" width="28" height="5" fill="#F59E0B"/>
-        <text x="6" y="7.3" font-size="4.5" font-family="sans-serif" font-weight="bold" fill="#111827">₿</text>
-        <rect x="5" y="11" width="22" height="3" fill="#1E293B"/>
-        <rect x="5" y="16" width="22" height="3" fill="#1E293B"/>
-        <rect x="5" y="21" width="22" height="3" fill="#1E293B"/>
-        <rect x="5" y="11" width="14" height="3" fill="#34D399"/>
-        <rect x="5" y="16" width="9" height="3" fill="#38BDF8"/>
-        <rect x="5" y="21" width="5" height="3" fill="#FBBF24"/>
-      </svg>`,
-      lprouter: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0A1628" stroke="#000" stroke-width="1.5"/>
-        <circle cx="8" cy="12" r="4.5" fill="#0055AA" stroke="#00E5FF" stroke-width="1"/>
-        <circle cx="24" cy="20" r="4.5" fill="#007A44" stroke="#00FF88" stroke-width="1"/>
-        <circle cx="16" cy="16" r="3.5" fill="#995500" stroke="#FFB300" stroke-width="1"/>
-        <path d="M12 14l2.5 1.5M18 17.5l3.5 2" stroke="#00E5FF" stroke-width="1.5" stroke-linecap="round"/>
-        <path d="M21 19.5l-2 -3" stroke="#00FF88" stroke-width="1.2" stroke-linecap="round"/>
-      </svg>`,
-      gateway: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0B1320" stroke="#000" stroke-width="1.5"/>
-        <path d="M5 26V13a11 9 0 0 1 22 0v13" fill="none" stroke="#94A3B8" stroke-width="2.5"/>
-        <rect x="4" y="25" width="24" height="3" fill="#475569"/>
-        <circle cx="11" cy="17" r="3.5" fill="#23292F" stroke="#00E5FF" stroke-width="1"/>
-        <circle cx="21" cy="17" r="3.5" fill="#1E1E3F" stroke="#FACC15" stroke-width="1"/>
-        <path d="M14.5 17h3" stroke="#00FF88" stroke-width="1.5" stroke-linecap="round"/>
-        <path d="M16 21v3M14.5 22.5l1.5 1.5 1.5-1.5" stroke="#00FF88" stroke-width="1.2" stroke-linecap="round" fill="none"/>
-      </svg>`,
-      iobpps: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
-        <polyline points="5,22 12,16 18,19 27,9" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="27" cy="9" r="2" fill="#60A5FA"/>
-        <circle cx="12" cy="16" r="1.5" fill="#88C0D0"/>
-        <path d="M5 26h22" stroke="#1E2D45" stroke-width="1.5" stroke-linecap="round"/>
-        <text x="7" y="12" font-size="5" font-family="monospace" font-weight="bold" fill="#88C0D0">PPS</text>
-      </svg>`,
-      generic: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="4" y="4" width="24" height="24" rx="4" fill="#3b4252" stroke="#000" stroke-width="1.5"/>
-        <circle cx="16" cy="16" r="6" fill="#00FF88"/></svg>`,
-      gatewayboard: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#07080B" stroke="#000" stroke-width="1.5"/>
-        <rect x="4" y="4" width="24" height="24" fill="#0D0F14" stroke="#1F2533" stroke-width="0.75"/>
-        <path d="M7 16h4l2-3 2 6 2-6 2 6 2-3h4" stroke="#475569" stroke-width="0.8" stroke-dasharray="1 1"/>
-        <circle cx="8" cy="16" r="3.5" fill="#181D28" stroke="#E2E8F0" stroke-width="0.8"/>
-        <text x="8" y="18.5" font-size="5" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">₿</text>
-        <circle cx="13.5" cy="16" r="1.5" fill="#000" stroke="#64748B" stroke-width="0.6"/>
-        <circle cx="18.5" cy="16" r="1.5" fill="#000" stroke="#64748B" stroke-width="0.6"/>
-        <circle cx="24" cy="16" r="3.5" fill="#181D28" stroke="#E2E8F0" stroke-width="0.8"/>
-        <text x="24" y="18" font-size="4" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">Au</text>
-        <path d="M7 24h18m-4-2l3 2-3 2" stroke="#FFF" stroke-width="1" fill="none" stroke-linecap="round"/>
-      </svg>`,
-      marginguard: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
-        <path d="M16 5l9 3.5v6.5c0 5.5-3.8 9.6-9 11.5-5.2-1.9-9-6-9-11.5V8.5z" fill="#2B4C7E" stroke="#88C0D0" stroke-width="1"/>
-        <path d="M11 17h3l1.5-4 2 7 1.5-3h2" stroke="#FBBF24" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`,
-      transfer: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-        <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
-        <rect x="4" y="4" width="24" height="24" rx="1.5" fill="#111827" stroke="#1E2D45" stroke-width="0.75"/>
-        <circle cx="9" cy="11" r="3.5" fill="#2B4C7E" stroke="#88C0D0" stroke-width="0.8"/>
-        <path d="M14 11h11m-3-3l3 3-3 3" stroke="#88C0D0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="23" cy="21" r="3.5" fill="#0D9488" stroke="#34D399" stroke-width="0.8"/>
-        <path d="M18 21H7m3-3l-3 3 3 3" stroke="#34D399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`,
-    };
-
-    const APPS = [
-      { id: 'microdex', title: 'microDEX', windowTitle: 'microDEX v1.1.0 - Retro BitShares DEX Terminal', emoji: '📊',
-        icon: ICONS.microdex, src: 'microdex-retro/index.html', size: [880, 580], menu: 'pools',
-        status: ['microdex-retro/index.html', 'Retro DEX Terminal'], public: true },
-      { id: 'pools', title: 'Pools Tracker', windowTitle: 'BitShares Pools TVL & Beet Tracker', emoji: '🌊',
-        icon: ICONS.pools, src: 'beet-pools-tracker/index.html', size: [880, 580], menu: 'pools',
-        status: ['beet-pools-tracker/index.html', 'Liquidity Pool TVL & Swaps'], public: true },
-      { id: 'creditflow', title: 'CreditFlow', windowTitle: 'BitShares95 CreditFlow - Global TVL & Collateral Tracker', emoji: '🏦',
-        icon: ICONS.creditflow, src: 'bitshares-creditflow/index.html', size: [960, 620], menu: 'credit',
-        status: ['bitshares-creditflow/index.html', 'Credit Offers & Collateral'], public: true },
-      { id: 'marginguard', title: 'Margin Guard', windowTitle: 'Margin Guard - Collateral Top-Up for Your Margin Positions (Op 3)', emoji: '🛡',
-        icon: ICONS.marginguard, src: 'margin-guard/index.html', size: [1000, 680], menu: 'builders',
-        status: ['margin-guard/index.html', 'Your BTS-backed margin positions · Spread liquid BTS as collateral · Op 3'], public: true },
-      { id: 'clilite', title: 'Pool Stats Lite', windowTitle: 'Pool Stats Lite - BTC Depth & LP Valuation', emoji: '📋',
-        icon: ICONS.clilite, src: 'cli-lite/index.html', size: [960, 620], menu: 'pools',
-        status: ['cli-lite/index.html', 'BTC Pool Depth · BTC Compare · Swap & Deposit Tx'], public: true },
-      { id: 'gatewayboard', title: 'Gateway Board', windowTitle: 'Gateway Board - Pool Price Boards & Swap Terminal', emoji: '⚡',
-        icon: ICONS.gatewayboard, src: 'gateway-board/index.html', size: [1000, 680], menu: 'pools',
-        status: ['gateway-board/index.html', 'XRP·USDT · XRP·BTC · BTC·XAUT Boards & Swap Terminal'], public: true },
-      { id: 'lprouter', title: 'LP Router', windowTitle: 'LP Compound Router - Multi-Hop Swap Terminal', emoji: '🔀',
-        icon: ICONS.lprouter, src: 'lp-router/index.html', size: [980, 640], menu: 'pools',
-        status: ['lp-router/index.html', 'Compound AMM Swaps across Hubs'], public: true },
-      { id: 'gateway', title: 'ioBanker Gateway', windowTitle: 'ioBanker Gateway - XRP & XLM Deposit Bridge', emoji: '🌉',
-        icon: ICONS.gateway, src: 'gateway/index.html', size: [880, 640], menu: 'portfolio',
-        status: ['gateway/index.html', 'IOB.XRP · IOB.XLM Deposit Tags'], public: true },
-      { id: 'iobpps', title: 'ioBanker LP PPS', windowTitle: 'ioBanker LP PPS & Annualized Yield - BTS/IOB.XRP & BTS/IOB.XLM', emoji: '📈',
-        icon: ICONS.iobpps, src: 'gateway/pps.html', size: [960, 660], menu: 'pools',
-        status: ['gateway/pps.html', 'ioBanker LP Price Per Share & Annualized Yield'], public: true },
-      { id: 'transfer', title: 'Transfer', windowTitle: 'Transfer - BitShares Asset Transfer (Op 0)', emoji: '⇄',
-        icon: ICONS.transfer, src: 'asset-transfer/index.html', size: [680, 640], menu: 'portfolio',
-        status: ['asset-transfer/index.html', 'BitShares Asset Transfer · Op 0 · BeetVault'], public: true },
-      { id: 'node', title: 'Node Status', windowTitle: 'BitShares Node Connectivity', emoji: '🔄',
-        icon: ICONS.node, template: 'tpl-node', size: [380, 'auto'], resizable: false, menu: 'system',
-        onCreate: () => { document.getElementById('btn-reconnect-node').addEventListener('click', connectNode); renderNodeStatus(); } },
-      { id: 'about', title: `About ${DESKTOP_NAME}`, windowTitle: `About ${DESKTOP_NAME}`, emoji: 'ℹ️',
-        template: 'tpl-about', size: [340, 'auto'], resizable: false, dialog: true, desktop: false, menu: false,
-        onCreate: setupAbout },
-    ];
-    const APP_BY_ID = Object.fromEntries(APPS.map(a => [a.id, a]));
-
-    // =========================================================================
-    // Whitelist & Desktop Tiers (Public vs. Executive)
-    // =========================================================================
-    // Account names that get the Executive desktop. The public copy has none: build_public.py cuts the
-    // names and refuses to build if any are left.
-    const EXECUTIVE_WHITELIST = new Set([
-    ]);
-    const SYSTEM_IDS = new Set(['node', 'about']);
-    const UNLOCKED_KEY = 'b95-unlocked';
+    // App registry (APPS, ICONS), Executive whitelist and token gate settings: shared/apps.js
 
     // Fallback storage in window.name for static file:/// mode where Chromium blocks localStorage
     const WIN_NAME_PREFIX = 'b95:';
@@ -1114,22 +1215,6 @@
       } catch (_) {}
     }
 
-    // =========================================================================
-    // Token gate: the second way into the Executive tier, for accounts not on the whitelist.
-    // Needs the access password plus 1,000,000 liquid BTS on the account typed in. Nothing is
-    // signed, so anyone with the password and a big holder's name gets in: this filters the
-    // desktop, it does not secure it. checkTokenGate() is the one place to swap in a signed
-    // Beet challenge later.
-    // =========================================================================
-    const TOKEN_GATE = {
-      assetId: '1.3.0',               // BTS
-      precision: 5,                   // 1 BTS = 100,000 base units
-      minBase: 100_000_000_000n,      // 1,000,000 BTS
-      passwordSha256: '',             // empty turns the gate off; the public copy always ships it empty
-    };
-    const tokenGateOn = () => /^[0-9a-f]{64}$/.test(TOKEN_GATE.passwordSha256);
-
-    const isWhitelisted = (name) => EXECUTIVE_WHITELIST.has(String(name || '').trim().toLowerCase());
 
     // A token-gated session stores the password hash it passed with, so changing the password ends it
     const hasTokenGate = (account) => Boolean(tokenGateOn() && account && account.tokenGate === TOKEN_GATE.passwordSha256);
@@ -1397,6 +1482,12 @@
       }
       setMinimized(entry, false);
       focusWindow(id);
+      if (id === 'credit3d' && isExecutive()) {
+        ExecVaultWidget.notifyAppOpened();
+      }
+      if (id === 'silver3d' && isExecutive()) {
+        ExecSilverWidget.notifyAppOpened();
+      }
       saveLayout();
     }
 
@@ -1644,6 +1735,7 @@
       group('LINKS', 'links');
       group('SYSTEM', 'system');
       row('🔑', currentAccount ? `Log out ${currentAccount.name}` : 'Log in...', () => (currentAccount ? logout() : openLogin()));
+      row('📱', 'Phone Version', () => { location.href = 'mobile.html'; });
       const brandHidden = document.getElementById('brand-widget').classList.contains('hidden');
       row('🖼️', brandHidden ? 'Show Desktop Panel' : 'Hide Desktop Panel', () => setBrandHidden(!brandHidden));
       if (isExecutive() && ExecVaultWidget.hasSnapshot()) {
@@ -1716,15 +1808,448 @@
       applyWallpaper();
     }
 
-    // Stand-ins for the two corner widgets: the public copy keeps only these, so the desktop's
-    // calls to them do nothing there; the personal copy replaces them just below
-    const NO_WIDGET = {
-      initEvents() {}, sync() {}, hasSnapshot: () => false, isHidden: () => true, setHidden() {},
-      notifyAppOpened() {}, handleIncomingSnapshot() {}, cycleMode() {},
-    };
-    let ExecVaultWidget = NO_WIDGET;
-    let ExecSilverWidget = NO_WIDGET;
+    // =========================================================================
+    // Executive Lower-Right 3D Widgets (Credit 3D & Silver 3D Portfolio Vault)
+    // =========================================================================
+    function layoutExecWidgets() {
+      const creditEl = document.getElementById('exec-3d-widget');
+      const silverEl = document.getElementById('exec-silver3d-widget');
+      const creditVis = creditEl && !creditEl.classList.contains('hidden');
+      const silverVis = silverEl && !silverEl.classList.contains('hidden');
+      if (silverEl) silverEl.style.right = '14px';
+      if (creditEl) creditEl.style.right = (creditVis && silverVis) ? '312px' : '14px';
+    }
 
+    // One controller for both corner widgets: the stored snapshot, hide and pin, drag to turn, wheel to
+    // tilt, the animation loop and live sync from the app. Each widget passes its element-id prefix,
+    // storage keys, view modes, a preview to show while its app first syncs, and two callbacks:
+    //   readout(snap, mode, $)            fills the widget's text ($ = its element by id suffix)
+    //   draw(ctx, w, h, snap, mode, view) draws one frame (view = { rotation, pitchDeg }); returns
+    //                                     false when there is nothing to draw
+    // Drawing itself is in shared/vault-render.js, the same code Credit 3D and Silver 3D use.
+    function createExecWidget(cfg) {
+      const $w = suffix => document.getElementById(`${cfg.prefix}-${suffix}`);
+      const { keys } = cfg;
+      const view = { rotation: cfg.rotation, pitchDeg: cfg.pitchDeg };
+
+      let snapshot = null;
+      let syncingLive = false;
+      let viewMode = cfg.modes[0];
+      let pinnedTop = false;  // true = floats above windows (z-index: 4500), false = desktop layer (z-index: 15), the default
+      let animId = null;
+      let isDragging = false;
+      let dragStartX = 0;
+      let ageInterval = null;
+
+      const activeSnapshot = () => snapshot || (syncingLive ? cfg.preview : null);
+
+      function loadStoredSnapshot() {
+        const val = storageGet(keys.snapshot, null);
+        if (!val) return null;
+        if (typeof val === 'string') {
+          try { return JSON.parse(val); } catch (_) { return null; }
+        }
+        return typeof val === 'object' ? val : null;
+      }
+
+      function hasSnapshot() {
+        return Boolean(snapshot || syncingLive || loadStoredSnapshot());
+      }
+
+      function isHidden() {
+        const v = storageGet(keys.hidden, false);
+        return v === true || v === '1';
+      }
+
+      function setHidden(hidden) {
+        storageSet(keys.hidden, hidden ? '1' : null);
+        sync();
+      }
+
+      function syncPinState() {
+        const widgetEl = $w('widget');
+        const pinBtn = $w('pin-btn');
+        if (widgetEl) widgetEl.classList.toggle('desktop-layer', !pinnedTop);
+        if (pinBtn) {
+          pinBtn.style.opacity = pinnedTop ? '1' : '0.45';
+          pinBtn.title = pinnedTop
+            ? 'Pinned above windows (click to send to desktop background)'
+            : 'On desktop background (click to pin above windows)';
+        }
+      }
+
+      function togglePin() {
+        pinnedTop = !pinnedTop;
+        storageSet(keys.pinned, pinnedTop ? '1' : '0');
+        syncPinState();
+      }
+
+      function updateReadout() {
+        const snap = activeSnapshot();
+        if (snap) cfg.readout(snap, viewMode, $w);
+      }
+
+      function renderFrame() {
+        const canvas = $w('canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width || 268;
+        const h = rect.height || 172;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.resetTransform?.();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        const snap = activeSnapshot();
+        if (!snap || cfg.draw(ctx, w, h, snap, viewMode, view) === false) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = `11px ${FONT_MONO}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(`Awaiting ${cfg.appName} sync...`, w / 2, h / 2);
+        }
+        ctx.restore();
+      }
+
+      function loop() {
+        if (!isExecutive() || isHidden() || (!snapshot && !syncingLive) || document.hidden) {
+          animId = null;
+          return;
+        }
+        if (!isDragging) view.rotation += cfg.spin;
+        renderFrame();
+        animId = requestAnimationFrame(loop);
+      }
+
+      function startLoop() {
+        if (animId == null) animId = requestAnimationFrame(loop);
+      }
+
+      function stopLoop() {
+        if (animId != null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+      }
+
+      function cycleMode() {
+        viewMode = cfg.modes[(cfg.modes.indexOf(viewMode) + 1) % cfg.modes.length];
+        storageSet(keys.mode, viewMode);
+        updateReadout();
+        renderFrame();
+      }
+
+      function notifyAppOpened() {
+        if (!isExecutive()) return;
+        syncingLive = true;
+        storageSet(keys.hidden, null);
+        sync();
+      }
+
+      function handleIncomingSnapshot(snapPayload) {
+        if (!snapPayload) return;
+        const hadRealSnap = Boolean(snapshot || loadStoredSnapshot());
+        snapshot = snapPayload;
+        // Silver 3D sends the view it shows; follow it
+        if (cfg.modes.includes(snapPayload.view)) viewMode = snapPayload.view;
+        syncingLive = false;
+        storageSet(keys.snapshot, snapPayload);
+        sync();
+        if (!hadRealSnap && isExecutive()) showNotification(...cfg.firstSnapshotNotice);
+      }
+
+      function initEvents() {
+        const savedMode = storageGet(keys.mode, null);
+        if (cfg.modes.includes(savedMode)) viewMode = savedMode;
+        const savedPin = storageGet(keys.pinned, '0');
+        pinnedTop = savedPin === '1' || savedPin === true;
+        syncPinState();
+
+        const wrap = $w('canvas-wrap');
+        if (wrap && $w('canvas')) {
+          wrap.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            dragStartX = e.clientX;
+            wrap.setPointerCapture?.(e.pointerId);
+          });
+          wrap.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            view.rotation += (e.clientX - dragStartX) * 0.015;
+            dragStartX = e.clientX;
+            renderFrame();
+          });
+          const stopDrag = (e) => {
+            if (isDragging) {
+              isDragging = false;
+              wrap.releasePointerCapture?.(e.pointerId);
+            }
+          };
+          wrap.addEventListener('pointerup', stopDrag);
+          wrap.addEventListener('pointercancel', stopDrag);
+          wrap.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            view.pitchDeg = Math.min(60, Math.max(20, view.pitchDeg - (e.deltaY > 0 ? 3 : -3)));
+            renderFrame();
+          }, { passive: false });
+          wrap.addEventListener('dblclick', () => openWindow(cfg.appId));
+        }
+
+        $w('mode-btn')?.addEventListener('click', cycleMode);
+        $w('pin-btn')?.addEventListener('click', togglePin);
+        $w('close-btn')?.addEventListener('click', () => setHidden(true));
+        $w('open-app')?.addEventListener('click', () => openWindow(cfg.appId));
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) stopLoop();
+          else if (isExecutive() && hasSnapshot() && !isHidden()) startLoop();
+        });
+
+        // The app opened in another tab of this browser hands its snapshot over through storage
+        window.addEventListener('storage', (e) => {
+          if (e.key === keys.snapshot && e.newValue) {
+            try { handleIncomingSnapshot(JSON.parse(e.newValue)); } catch (_) {}
+          }
+        });
+
+        if (!ageInterval) {
+          ageInterval = setInterval(() => {
+            if (isExecutive() && hasSnapshot() && !isHidden()) updateReadout();
+          }, 30000);
+        }
+      }
+
+      function sync() {
+        if (!snapshot) snapshot = loadStoredSnapshot();
+        const widgetEl = $w('widget');
+        if (!widgetEl) return;
+        syncPinState();
+        const shouldShow = isExecutive() && Boolean(snapshot || syncingLive) && !isHidden();
+        widgetEl.classList.toggle('hidden', !shouldShow);
+        layoutExecWidgets();
+        if (shouldShow) {
+          updateReadout();
+          renderFrame();
+          startLoop();
+        } else {
+          stopLoop();
+        }
+      }
+
+      return { initEvents, sync, hasSnapshot, isHidden, setHidden, notifyAppOpened, handleIncomingSnapshot, cycleMode };
+    }
+
+    // --- Credit vs. Collateral: Credit 3D's pies, stacked (DUAL) or one at a time ---
+    const ExecVaultWidget = createExecWidget({
+      prefix: 'exec-3d',
+      appId: 'credit3d',
+      appName: 'Credit 3D',
+      keys: { snapshot: 'b95-credit3d-snapshot', hidden: 'b95-exec3d-hidden', mode: 'b95-exec3d-mode', pinned: 'b95-exec3d-pinned' },
+      modes: ['vault', 'collat', 'credit'],  // vault = dual-tier credit on collateral
+      rotation: 0,
+      pitchDeg: 36,
+      spin: 0.008,
+      firstSnapshotNotice: ['3D Credit Widget Active', '3D Credit vs. Collateral widget added to the lower-right corner. 📌 keeps it above windows.'],
+      preview: {
+        isPreview: true,
+        totalCollateral: 100,
+        totalCredit: 65,
+        cr: null,
+        timestamp: 0,
+        collateralSlices: [
+          { symbol: 'BTS', value: 45, color: '#38bdf8' },
+          { symbol: 'HONEST.USD', value: 30, color: '#818cf8' },
+          { symbol: 'HONEST.BTC', value: 25, color: '#f59e0b' }
+        ],
+        creditSlices: [
+          { symbol: 'USDT', value: 40, color: '#34d399' },
+          { symbol: 'HONEST.USD', value: 25, color: '#a78bfa' }
+        ]
+      },
+
+      readout(snap, mode, $) {
+        const meta = {
+          vault: { badge: 'Credit vs. Collateral', btn: 'DUAL' },
+          collat: { badge: 'Collateral TVL', btn: 'COLLAT' },
+          credit: { badge: 'Credit TVL', btn: 'CREDIT' }
+        }[mode];
+        const elGrand = $('grand-total'), elCr = $('cr'), elCollat = $('collat-stat'), elCredit = $('credit-stat'), elAge = $('age');
+        if ($('canvas-badge')) $('canvas-badge').textContent = snap.isPreview ? 'Syncing Credit 3D…' : meta.badge;
+        if ($('mode-btn')) $('mode-btn').textContent = meta.btn;
+
+        if (snap.isPreview) {
+          if (elGrand) elGrand.textContent = 'Syncing…';
+          if (elCollat) elCollat.textContent = 'Collat: …';
+          if (elCredit) elCredit.textContent = 'Credit: …';
+          if (elAge) elAge.textContent = 'Snap: Live';
+          if (elCr) {
+            elCr.textContent = 'CR: …';
+            elCr.className = 'exec-3d-cr-badge';
+          }
+          return;
+        }
+
+        const credUsd = VaultRender.fmtUsd(snap.totalCredit || 0);
+        const collUsd = VaultRender.fmtUsd(snap.totalCollateral || 0);
+        if (elGrand) {
+          if (mode === 'collat') {
+            elGrand.innerHTML = `<span style="color:#34d399;">${collUsd}</span>`;
+          } else if (mode === 'credit') {
+            elGrand.innerHTML = `<span style="color:#38bdf8;">${credUsd}</span>`;
+          } else {
+            elGrand.innerHTML = `<span style="color:#38bdf8;">${credUsd}</span> <span style="color:var(--muted);font-size:11px;font-weight:600;">vs</span> <span style="color:#34d399;">${collUsd}</span>`;
+          }
+        }
+        if (elCredit) elCredit.textContent = `Credit: ${credUsd}`;
+        if (elCollat) elCollat.textContent = `Collat: ${collUsd}`;
+        if (elAge) elAge.textContent = `Snap: ${VaultRender.timeAgo(snap.timestamp)}`;
+        if (elCr) {
+          if (snap.cr == null) {
+            elCr.textContent = 'CR: —';
+            elCr.className = 'exec-3d-cr-badge';
+          } else {
+            elCr.textContent = `CR: ${snap.cr.toFixed(1)}%`;
+            elCr.className = `exec-3d-cr-badge ${snap.cr >= 150 ? 'good' : snap.cr >= 110 ? 'warn' : 'bad'}`;
+          }
+        }
+      },
+
+      draw(ctx, w, h, snap, mode, { rotation, pitchDeg }) {
+        const cx = w / 2;
+        const cy = h / 2 - 4;
+        const sinP = Math.sin((pitchDeg * Math.PI) / 180);
+        // Small canvas: brighter, slightly heavier slice edges than the app's
+        const pie = (top, rx, height, slices, total) => VaultRender.drawPie(ctx, {
+          cx, cy: top, rx, ry: rx * sinP, height, slices, total, rotation,
+          edge: 'rgba(255, 255, 255, 0.25)', edgeWidth: 0.9,
+        });
+        const shadow = (top, rx, height) => VaultRender.drawGroundShadow(ctx, cx, top + height + 7, rx, rx * sinP, { scale: 1.06, alpha: 0.5, blur: 7 });
+
+        if (mode === 'vault') {
+          // Dual-tier monument: collateral base, credit tier on top
+          const rxBase = Math.min(w, h) * 0.56, hBase = 16, cyBase = cy + 16;
+          const hTop = 14;
+          shadow(cyBase, rxBase, hBase);
+          pie(cyBase, rxBase, hBase, snap.collateralSlices, snap.totalCollateral);
+          pie(cyBase - hTop - 7, rxBase * 0.62, hTop, snap.creditSlices, snap.totalCredit);
+        } else {
+          const rx = Math.min(w, h) * 0.58, H = 22, cyMid = cy + 4;
+          const credit = mode === 'credit';
+          shadow(cyMid, rx, H);
+          pie(cyMid, rx, H, credit ? snap.creditSlices : snap.collateralSlices, credit ? snap.totalCredit : snap.totalCollateral);
+        }
+      },
+    });
+
+    // --- Portfolio Vault: Silver 3D's ingot stacks, by asset or by portfolio ---
+    const ExecSilverWidget = createExecWidget({
+      prefix: 'exec-silver3d',
+      appId: 'silver3d',
+      appName: 'Silver 3D',
+      keys: { snapshot: 'b95-silver3d-snapshot', hidden: 'b95-execsilver3d-hidden', mode: 'b95-execsilver3d-mode', pinned: 'b95-execsilver3d-pinned' },
+      modes: ['asset', 'portfolio'],
+      rotation: 0.6,
+      pitchDeg: 34,
+      spin: 0.006,
+      firstSnapshotNotice: ['3D Silver Vault Active', '3D Portfolio Vault (Silver Ingots) added to the lower-right corner. 📌 keeps it above windows.'],
+      preview: {
+        isPreview: true,
+        grandTotalUsd: 0,
+        totalSilverOz: 0,
+        spotPriceUsd: 0,
+        mode: 'private',
+        view: 'asset',
+        barLabel: '100 oz',
+        unitOz: 100,
+        timestamp: 0,
+        assetStacks: [
+          { name: 'BTC', usd: 45000, oz: 1400, color: '#f59e0b', bars: { full: 14, part: 0 } },
+          { name: 'Credit', usd: 32000, oz: 1000, color: '#34d399', bars: { full: 10, part: 0 } },
+          { name: 'BTS', usd: 18000, oz: 560, color: '#38bdf8', bars: { full: 5, part: 0.6 } },
+          { name: 'XRP', usd: 12000, oz: 375, color: '#6366f1', bars: { full: 3, part: 0.75 } }
+        ],
+        portfolioStacks: [
+          { name: 'BTC Portfolio', usd: 45000, oz: 1400, color: '#f59e0b', bars: { full: 14, part: 0 } },
+          { name: 'Credit Portfolio', usd: 32000, oz: 1000, color: '#34d399', bars: { full: 10, part: 0 } },
+          { name: 'BTS Portfolio', usd: 18000, oz: 560, color: '#38bdf8', bars: { full: 5, part: 0.6 } }
+        ]
+      },
+
+      // The stacks for a view (older snapshots have only `stacks`)
+      stacksFor(snap, mode) {
+        if (mode === 'portfolio' && Array.isArray(snap.portfolioStacks) && snap.portfolioStacks.length) return snap.portfolioStacks;
+        if (Array.isArray(snap.assetStacks) && snap.assetStacks.length) return snap.assetStacks;
+        return Array.isArray(snap.stacks) ? snap.stacks : [];
+      },
+
+      readout(snap, mode, $) {
+        const isPortf = mode === 'portfolio';
+        const elUsd = $('total-usd'), elOz = $('oz-badge'), elSpot = $('spot-stat'), elIngot = $('ingot-stat'), elAge = $('age');
+        if ($('canvas-badge')) {
+          $('canvas-badge').textContent = snap.isPreview ? 'Syncing Silver 3D…' : (isPortf ? '.999 Ingots · Portfolio' : '.999 Ingots · Asset');
+        }
+        if ($('mode-btn')) $('mode-btn').textContent = isPortf ? 'PORTF' : 'ASSET';
+
+        if (snap.isPreview) {
+          if (elUsd) elUsd.textContent = 'Syncing…';
+          if (elOz) elOz.textContent = '… oz Ag';
+          if (elSpot) elSpot.textContent = 'Spot: …';
+          if (elIngot) elIngot.textContent = 'Valuing vault…';
+          if (elAge) elAge.textContent = 'Snap: Live';
+          return;
+        }
+
+        const stList = this.stacksFor(snap, mode);
+        const oz = snap.totalSilverOz || 0;
+        if (elUsd) elUsd.textContent = VaultRender.fmtUsd(snap.grandTotalUsd || 0);
+        if (elOz) elOz.textContent = Number.isFinite(oz) && oz > 0 ? `${Math.round(oz).toLocaleString('en-US')} oz Ag` : '0 oz Ag';
+        if (elSpot) elSpot.textContent = snap.spotPriceUsd ? `Spot: $${Number(snap.spotPriceUsd).toFixed(2)}/oz` : 'Spot: —';
+        if (elIngot) elIngot.textContent = `${snap.mode === 'public' ? 'Public' : 'Private'} · ${stList.length} stack${stList.length === 1 ? '' : 's'}`;
+        if (elAge) elAge.textContent = `Snap: ${VaultRender.timeAgo(snap.timestamp)}`;
+      },
+
+      draw(ctx, w, h, snap, mode, { rotation, pitchDeg }) {
+        const R = VaultRender;
+        const stList = this.stacksFor(snap, mode);
+        if (!stList.length) return false;
+
+        const { spots, halfX, halfZ } = R.vaultLayout(stList.length);
+        const maxBars = Math.max(...stList.map(R.barCount), 1);
+        const maxH = R.INGOT.PALLET_H + Math.ceil(maxBars / 2) * R.INGOT.BAR_H + 0.9;
+        const view = R.vaultCamera({ width: w, height: h, rotation, pitchDeg, halfX, halfZ, maxH, pad: 0.4, fitW: 0.88, fitH: 0.84, dy: 2 });
+        R.drawVaultFloor(ctx, view, halfX, halfZ, { fill: 'rgba(30, 41, 59, 0.58)', stroke: 'rgba(148, 163, 184, 0.2)', lineWidth: 0.8, pad: 0.45 });
+
+        const labels = [];
+        R.drawOrder(view, stList, spots).forEach(({ st, x, z }) => {
+          const topY = R.drawStack(ctx, view, st, x, z, { palletAlpha: 0.6 });
+          labels.push({ st, at: view.project(x, topY + 0.42, z) });
+        });
+
+        labels.forEach(({ st, at: [lx, ly] }) => {
+          const rawName = String(st.name || '').replace(/ Portfolio$/i, '');
+          const name = rawName.length > 10 ? `${rawName.slice(0, 9)}…` : rawName;
+          ctx.save();
+          ctx.font = `bold 9px ${FONT_UI}`;
+          const tw = ctx.measureText(name).width + 8;
+          const th = 14;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+          ctx.strokeStyle = st.color || 'rgba(203, 213, 225, 0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(lx - tw / 2, ly - th, tw, th, 3) : ctx.rect(lx - tw / 2, ly - th, tw, th);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(name, lx, ly - 4);
+          ctx.restore();
+        });
+      },
+    });
 
     // =========================================================================
     // Notifications & clock
@@ -2013,12 +2538,12 @@
       const brandEl = document.querySelector('.brand-name');
       if (brandEl) {
         brandEl.innerHTML = exec
-          ? `<span>BitShares95</span> Executive <span class="exec-pill">EXEC</span>`
-          : `<span>BitShares95</span>`;
+          ? `<span>Executive</span> Workstation <span class="exec-pill">EXEC</span>`
+          : `<span>Workstation</span>`;
       }
-      document.title = exec ? `BitShares95 Executive` : DESKTOP_NAME;
+      document.title = exec ? `DaoStreet Executive Workstation` : DESKTOP_NAME;
       document.querySelectorAll('.desktop-name').forEach(n => {
-        n.textContent = exec ? `BitShares95 Executive` : DESKTOP_NAME;
+        n.textContent = exec ? `DaoStreet Executive` : DESKTOP_NAME;
       });
 
       if (document.getElementById('start-menu').classList.contains('open')) {
@@ -2309,6 +2834,15 @@
       if (!d || d.b95 !== true) return;
       const entry = [...wins.values()].find(w => w.iframe && w.iframe.contentWindow === e.source);
       if (!entry) return;
+      // Widget snapshots: accepted only from the desktop's own window of the app that draws them
+      if (d.type === 'credit3d-snapshot') {
+        if (d.snapshot && entry.app.id === 'credit3d') ExecVaultWidget.handleIncomingSnapshot(d.snapshot);
+        return;
+      }
+      if (d.type === 'silver3d-snapshot') {
+        if (d.snapshot && entry.app.id === 'silver3d') ExecSilverWidget.handleIncomingSnapshot(d.snapshot);
+        return;
+      }
       // The source page may have navigated away before an RPC reply is ready
       const reply = (msg) => e.source?.postMessage({ b95: true, ...msg }, '*');
 

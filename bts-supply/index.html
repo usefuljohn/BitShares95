@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src wss: ws:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>BTS Supply - Reserve Pool &amp; Top Holders</title>
+  <link rel="stylesheet" href="../shared/fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../shared/phone.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <h1 class="sr-only">BTS supply and top holders</h1>
+      <p class="sub" id="asof">Connecting to a BitShares node…</p>
+    </header>
+
+    <div class="controls" role="group" aria-label="Data controls">
+      <label>Node
+        <select id="node"></select>
+      </label>
+      <label>Show
+        <select id="top"></select>
+      </label>
+      <button type="button" id="refresh">Refresh</button>
+    </div>
+
+    <div class="banner" id="error" role="alert" hidden>
+      <span class="banner-icon" aria-hidden="true">!</span>
+      <div><strong>Couldn't load data.</strong> <span id="error-text"></span></div>
+    </div>
+
+    <main id="main" class="is-empty">
+      <section class="card" aria-labelledby="supply-h">
+        <h2 id="supply-h">Supply</h2>
+        <div class="tiles">
+          <div class="tile">
+            <div class="tile-label">Max supply</div>
+            <div class="tile-value" id="max-v">–</div>
+            <div class="tile-detail" id="max-d">&nbsp;</div>
+            <div class="tile-detail">&nbsp;</div>
+          </div>
+          <div class="tile">
+            <div class="tile-label"><span class="swatch s-circ" aria-hidden="true"></span>Circulating</div>
+            <div class="tile-value" id="circ-v">–</div>
+            <div class="tile-detail" id="circ-d">&nbsp;</div>
+            <div class="tile-detail" id="circ-p">&nbsp;</div>
+          </div>
+          <div class="tile">
+            <div class="tile-label"><span class="swatch s-res" aria-hidden="true"></span>Reserve pool</div>
+            <div class="tile-value" id="res-v">–</div>
+            <div class="tile-detail" id="res-d">&nbsp;</div>
+            <div class="tile-detail" id="res-p">&nbsp;</div>
+          </div>
+          <div class="tile">
+            <div class="tile-label">Held by exchanges</div>
+            <div class="tile-value" id="exch-v">–</div>
+            <div class="tile-detail" id="exch-d">&nbsp;</div>
+            <div class="tile-detail" id="exch-p">&nbsp;</div>
+          </div>
+        </div>
+        <div class="split" id="split" role="img" aria-label="Supply split loading">
+          <div class="seg s-circ" id="seg-circ"></div>
+          <div class="seg s-res" id="seg-res"></div>
+        </div>
+        <p class="note">Reserve pool = max supply − circulating supply: the BTS that is not in circulation.</p>
+        <p class="note" id="exch-note">Held by exchanges = the liquid BTS of accounts tagged as exchanges among the largest holders, as a share of circulating supply. Most tags are guessed from account names (see Top holders), and BTS that exchanges have in orders or collateral is not counted.</p>
+      </section>
+
+      <section class="card" aria-labelledby="rich-h">
+        <h2 id="rich-h">Top holders</h2>
+        <p class="sub" id="rich-sum">&nbsp;</p>
+        <p class="rich-msg" id="rich-msg" hidden></p>
+        <div class="table-wrap">
+          <table class="rich" id="rich-table">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Account</th>
+                <th scope="col" class="bar-col"><span class="sr-only">Balance compared with the largest holder</span></th>
+                <th scope="col" class="num">Balance (BTS)</th>
+                <th scope="col" class="num">% of circulating</th>
+                <th scope="col" class="num cum">Cumulative %</th>
+              </tr>
+            </thead>
+            <tbody id="rich-body"></tbody>
+          </table>
+        </div>
+        <p class="note">Tags: <span class="tag tag-confirmed">Name</span> is confirmed in <code>labels.js</code>; <span class="tag tag-hint">Name?</span> is guessed from the account name only, and anyone can register a name like that.</p>
+        <p class="note">Balances are liquid account balances only. BTS in open orders, used as collateral, or in vesting balances is not counted, so some holders hold more than shown.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      Read-only: this page reads public BitShares chain data and never signs or sends transactions.
+      Figures are a snapshot at the block shown above.
+    </footer>
+  </div>
+  <script src="../shared/b95-bridge.js"></script>
+  <script src="supply-math.js"></script>
+  <script src="labels.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

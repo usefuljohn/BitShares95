@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="../shared/fonts.css">
-  <title>BitShares95 CreditFlow - Global TVL & Collateral Tracker</title>
-  <meta name="description" content="Monitor BitShares credit offers TVL, credit composition, and collateral breakdown in real-time." />
+  <title>DaoStreet CreditFlow - Global TVL & Collateral Tracker</title>
+  <meta name="description" content="Monitor DaoStreet Credit offers TVL, credit composition, and collateral breakdown in real-time." />
   <style>
     :root {
       --bg-dark: #090c13;
@@ -536,7 +536,13 @@
       font-size: 0.8rem;
       color: var(--text-dim);
     }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .category-tag, .account-tag { font-size: 11px; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 
@@ -545,7 +551,7 @@
       <div class="brand">
         <div class="brand-logo">🌊</div>
         <div class="brand-text">
-          <h1>BitShares95 CreditFlow</h1>
+          <h1>DaoStreet CreditFlow</h1>
           <p>Credit Offers TVL & Collateral Tracker</p>
         </div>
       </div>
@@ -652,7 +658,7 @@
     </main>
 
     <footer>
-      BitShares95 CreditFlow &bull; Zero Dependency Single-Page HTML App &bull; <a href="offers.html" style="color: var(--primary); text-decoration: none;">Offers Detail &rarr;</a>
+      DaoStreet CreditFlow &bull; Zero Dependency Single-Page HTML App &bull; <a href="offers.html" style="color: var(--primary); text-decoration: none;">Offers Detail &rarr;</a>
     </footer>
   </div>
 
@@ -660,7 +666,7 @@
   <script>
     /**
      * BitShares CreditFlow Engine with TVL & Collateral Analytics.
-     * Reads the chain through the BitShares95 bridge (../shared/b95-bridge.js).
+     * Reads the chain through the BitShares Workstation bridge (../shared/b95-bridge.js).
      */
 
     // Scrub gateway/issuer prefixes from asset symbols (e.g. XBTSX.USDC -> USDC, IOB.XRP -> XRP).
@@ -731,7 +737,7 @@
     let lastSuccessAt = null;
     let lastSnapshot = null;
 
-    // Node access goes through the BitShares95 bridge: inside the desktop it
+    // Node access goes through the BitShares Workstation bridge: inside the desktop it
     // uses the desktop's shared node connection; opened on its own (Pop-out)
     // the bridge opens a private read-only connection.
     const BRIDGE_WAIT_MS = 30000;        // the desktop tries its nodes in turn, 8 s apiece
@@ -746,7 +752,7 @@
     B95.onContext(({ node }) => {
       if (!B95.embedded) return;
       if (node?.status === 'online') {
-        connectedHost = node.url ? new URL(node.url).host : 'BitShares95';
+        connectedHost = node.url ? new URL(node.url).host : 'BitShares Workstation';
         updateStatus('connected', `Connected via B95 (${connectedHost})`);
         nodeWaiters.slice().forEach(done => done());
       } else if (node?.status === 'offline') {
@@ -758,7 +764,7 @@
 
     async function connectToNode() {
       if (isConnected()) return;
-      updateStatus('connecting', 'Waiting for BitShares95 node...');
+      updateStatus('connecting', 'Waiting for BitShares Workstation node...');
       await new Promise((resolve) => {
         const timeout = setTimeout(done, BRIDGE_WAIT_MS);
         function done() {
@@ -770,8 +776,8 @@
         nodeWaiters.push(done);
       });
       if (!isConnected()) {
-        updateStatus('error', 'BitShares95 node not ready');
-        throw new Error('BitShares95 desktop node is not connected');
+        updateStatus('error', 'BitShares Workstation node not ready');
+        throw new Error('BitShares Workstation desktop node is not connected');
       }
     }
 
@@ -1226,17 +1232,10 @@
       });
     }
 
-    // A failed refresh is tried once more after this delay, instead of waiting for the next
-    // auto-refresh; a single slow or rejected node call is the usual cause
-    const RETRY_DELAY_MS = 5000;
-    let retryTimer = null;
-
-    // Main Data Refresh Procedure (isRetry: this is the one retry after a failure)
-    async function refreshAllData(isRetry = false) {
+    // Main Data Refresh Procedure
+    async function refreshAllData() {
       if (refreshInFlight) return;
       refreshInFlight = true;
-      clearTimeout(retryTimer);
-      retryTimer = null;
 
       const btnRefresh = document.getElementById('btn-refresh');
       btnRefresh.disabled = true;
@@ -1482,10 +1481,7 @@
 
       } catch (err) {
         console.error('Refresh error:', err);
-        setFreshness(false, err, !isRetry);
-        if (!isRetry) {
-          retryTimer = setTimeout(() => { retryTimer = null; refreshAllData(true); }, RETRY_DELAY_MS);
-        }
+        setFreshness(false, err);
       } finally {
         refreshInFlight = false;
         btnRefresh.disabled = false;
@@ -1555,7 +1551,7 @@
       el.classList.toggle('visible', notes.length > 0);
     }
 
-    function setFreshness(ok, err, retrying = false) {
+    function setFreshness(ok, err) {
       const el = document.getElementById('last-updated');
       const main = document.querySelector('main');
       const fmt = d => d.toLocaleTimeString();
@@ -1565,14 +1561,11 @@
         el.title = lastSuccessAt.toISOString();
         main.classList.remove('stale');
       } else {
-        // The reason, then what happens next and what is on screen
-        const reason = String(err?.message || 'unknown error');
-        const parts = [`Refresh failed ${fmt(new Date())}: ${reason.length > 80 ? reason.slice(0, 77) + '...' : reason}`];
-        parts.push(retrying ? `retrying in ${RETRY_DELAY_MS / 1000} s` : 'next try at the auto-refresh, or press Refresh');
-        if (lastSuccessAt) parts.push(`showing ${fmt(lastSuccessAt)} data`);
-        el.textContent = parts.join(' · ');
+        el.textContent = lastSuccessAt
+          ? `Refresh failed ${fmt(new Date())}: showing ${fmt(lastSuccessAt)} data`
+          : `Refresh failed ${fmt(new Date())}`;
         el.className = 'last-updated failed';
-        el.title = reason;
+        el.title = err?.message || '';
         if (lastSuccessAt) main.classList.add('stale');
         updateStatus('error', 'Refresh failed');
       }

@@ -419,11 +419,22 @@
     }
 
     @media (max-width: 700px) {
-      .gateway-grid { grid-template-columns: 1fr; }
+      /* minmax(0, …) and wrapping values: the full address stays on screen instead of widening the card */
+      .gateway-grid { grid-template-columns: minmax(0, 1fr); }
+      .gateway-card { min-width: 0; }
+      .copy-box { flex-wrap: wrap; }
+      .copy-val { white-space: normal; overflow-wrap: anywhere; flex: 1 1 160px; }
       .account-bar { flex-direction: column; align-items: stretch; }
       .actions-bar { flex-direction: column; align-items: stretch; }
     }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .btn-pps-link { font-size: 11px; }
+      sub { font-size: 0.85em; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 

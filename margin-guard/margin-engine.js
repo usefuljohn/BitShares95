@@ -15,7 +15,14 @@
  *   target  bring positions up to a collateral ratio, weakest first, until the BTS runs out
  *
  * Every call_order_update replaces the position's target_collateral_ratio, so each op carries the
- * existing one forward (omitting it would delete it).
+ * existing one forward (omitting it would delete it), or sets it to the asset's MCR when the plan asks.
+ *
+ * Target collateral ratio (BSIP-31): when a position is margin-called, the chain buys back only enough
+ * debt to lift it to max(TCR, MCR), paying at worst MSSR x feed in collateral (margin call fee included).
+ * With no TCR it buys back the whole debt. So the share of the debt a call takes is
+ * (T - CR) / (T - MSSR) with T = max(TCR, MCR): a TCR at MCR keeps that to the shortfall, a TCR above MCR
+ * adds a slice on every call. The chain uses MCR on its own whenever MCR rises above the TCR; a TCR
+ * above MCR (an old TCR after MCR fell, say) is flagged so the plan can reset it.
  *
  * Pure functions over chain objects. Browser: window.MarginEngine. Node: module.exports.
  */
@@ -36,6 +43,8 @@
     const BTS_FEE_RESERVE = 100n * UNIT;           // left in the wallet for network fees, as the other apps do
     const MIN_TOPUP = 1n * UNIT;                   // smaller top-ups cost more in fees than they add
     const WARN_LEVEL = 1.05;                       // a plan ending under 5% headroom is flagged
+    const CALL_OVERSHOOT = 1.01;                   // "a call sells" figures assume the feed ends 1% past the call line
+    const TARGET_OVER_MCR = 1.5;                   // the "up to CR" default: 1.5 x the highest MCR shown
 
     const big = (v) => {
         if (typeof v === "bigint") return v;
@@ -99,6 +108,7 @@
             || { bts: settle.bts * BigInt(mcrMilli), debt: settle.debt * 1000n };
         return {
             settle, line,
+            mcrMilli,
             mcr: mcrMilli / 1000,
             mssr: Number(feed.maximum_short_squeeze_ratio) / 1000,
             icr: Number(feed.initial_collateral_ratio || mcrMilli) / 1000
@@ -149,8 +159,46 @@
             p.published = bitasset.current_feed_publication_time || null;
             p.eligible = true;
             Object.assign(p, viewOf(p, 0n));
+            p.tcrView = tcrView(p.tcr, p.feed, p.cr);
             return p;
         });
+    }
+
+    // ---------- target collateral ratio ----------
+    // Share of the debt (0..1) a margin call buys back once CR has fallen to `cr`, at the worst price
+    // (MSSR x feed). tcrMilli: the position's TCR in permille, or null (none: the whole debt).
+    function callShare(tcrMilli, feed, cr) {
+        if (tcrMilli === null || tcrMilli === undefined) return 1;
+        const t = Math.max(tcrMilli, feed.mcrMilli) / 1000;
+        if (t <= feed.mssr) return 1; // the chain buys back the whole debt here too
+        return Math.min(1, Math.max(0, (t - cr) / (t - feed.mssr)));
+    }
+
+    /*
+     * What a TCR does for a position at collateral ratio `cr`: status "none" (a call closes the whole
+     * position), "mcr" (at or under MCR, which the chain treats as MCR: a call buys back only the
+     * shortfall) or "high" (above MCR: a call buys back a larger slice at once). sells: the share of the
+     * debt bought back if the feed ends CALL_OVERSHOOT past the call line, or at `cr` when the position
+     * is already further under it (now: true), as one waiting for a matching order is.
+     */
+    function tcrView(tcrMilli, feed, cr = Infinity) {
+        const none = tcrMilli === null || tcrMilli === undefined;
+        const mark = feed.mcr / CALL_OVERSHOOT;
+        return {
+            tcr: none ? null : tcrMilli,
+            status: none ? "none" : tcrMilli <= feed.mcrMilli ? "mcr" : "high",
+            sells: callShare(none ? null : tcrMilli, feed, Math.min(cr, mark)),
+            now: cr < mark
+        };
+    }
+
+    // A position whose TCR "set to MCR" would change: none, or above MCR
+    const tcrNeedsReset = (p) => p.tcr === null || p.tcr > p.feed.mcrMilli;
+
+    // The "up to CR" default: TARGET_OVER_MCR x the highest MCR among the positions, to 2 decimals, or null
+    function defaultTargetCr(positions) {
+        const mcrs = (positions || []).filter((p) => p.eligible).map((p) => p.feed.mcr);
+        return mcrs.length ? Math.round(Math.max(...mcrs) * TARGET_OVER_MCR * 100) / 100 : null;
     }
 
     // Ratios of position p with `add` extra BTS collateral
@@ -204,17 +252,43 @@
     }
 
     /*
-     * positions: eligible positions to include. budget: BigInt BTS units. options:
-     *   { mode: "even" | "target", targetCr (Number, e.g. 2.0, for "target") }
-     * Returns { mode, rows, ops-ready adds, spent, unspent, level, warnings }.
+     * positions: eligible positions to include. budget: BigInt BTS units (0 is fine when only TCRs change).
+     * options:
+     *   mode      "even" | "target"
+     *   targetCr  Number, e.g. 2.0, for "target"
+     *   setTcr    "keep" (each op carries the TCR forward) | "mcr" (set it to the MCR wherever it is
+     *             missing or above MCR). An op must move collateral or debt, so a position whose TCR
+     *             changes but gets nothing from the budget gets MIN_TOPUP on top of it (tcrOnly).
+     * Returns { mode, setTcr, rows, spent (every add), tcrOnly (the BTS of TCR-only adds), unspent (of the
+     * budget), tcrChanges, level, warnings }.
      */
-    function plan(positions, budget, { mode = "even", targetCr = 2 } = {}) {
+    function plan(positions, budget, { mode = "even", targetCr = 2, setTcr = "keep" } = {}) {
         const list = (positions || []).filter((p) => p.eligible);
-        const out = { mode, rows: [], spent: 0n, unspent: budget, level: null, warnings: [] };
-        if (!list.length || budget <= 0n) {
-            out.rows = list.slice().sort(byLevel).map((p) => rowFor(p, 0n));
-            return out;
+        const out = { mode, setTcr, rows: [], spent: 0n, tcrOnly: 0n, unspent: budget, tcrChanges: 0, level: null, warnings: [] };
+        const adds = list.length && budget > 0n ? budgetAdds(list, budget, mode, targetCr, out) : new Map();
+
+        out.rows = list.slice().sort(byLevel).map((p) => {
+            const tcr = setTcr === "mcr" && tcrNeedsReset(p) ? p.feed.mcrMilli : p.tcr;
+            const add = adds.get(p.id) || 0n;
+            const tcrOnly = tcr !== p.tcr && add === 0n;
+            return rowFor(p, tcrOnly ? MIN_TOPUP : add, tcr, tcrOnly);
+        });
+        out.spent = out.rows.reduce((s, r) => s + r.add, 0n);
+        out.tcrOnly = out.rows.reduce((s, r) => s + (r.tcrOnly ? r.add : 0n), 0n);
+        out.unspent = budget - (out.spent - out.tcrOnly);
+        out.tcrChanges = out.rows.filter((r) => r.tcrChanged).length;
+        const weak = out.rows.filter((r) => r.add > 0n && r.after.level < WARN_LEVEL).map((r) => r.position.symbol);
+        if (weak.length) {
+            out.warnings.push(`${weak.join(", ")} would still be under, or within 5% of, the margin-call line after this top-up. ` +
+                "The chain accepts it, but the position can still be margin-called against the order book.");
         }
+        const expired = out.rows.filter((r) => r.add > 0n && r.position.feedExpired).map((r) => r.position.symbol);
+        if (expired.length) out.warnings.push(`${expired.join(", ")}: the price feed has expired, so ratios use the last published feed.`);
+        return out;
+    }
+
+    // The budget's adds by position id (all under MIN_TOPUP dropped); sets out.level and target warnings
+    function budgetAdds(list, budget, mode, targetCr, out) {
         let adds;
         if (mode === "target") {
             const tm = BigInt(Math.round(Number(targetCr) * 1000));
@@ -246,22 +320,17 @@
         }
         // Dust left over (a target plan's last partial fill, or a budget under 1 BTS) stays in the wallet
         for (const [id, a] of adds) if (a > 0n && a < MIN_TOPUP) adds.set(id, 0n);
-
-        out.rows = list.slice().sort(byLevel).map((p) => rowFor(p, adds.get(p.id) || 0n));
-        out.spent = out.rows.reduce((s, r) => s + r.add, 0n);
-        out.unspent = budget - out.spent;
-        const weak = out.rows.filter((r) => r.add > 0n && r.after.level < WARN_LEVEL).map((r) => r.position.symbol);
-        if (weak.length) {
-            out.warnings.push(`${weak.join(", ")} would still be under, or within 5% of, the margin-call line after this top-up. ` +
-                "The chain accepts it, but the position can still be margin-called against the order book.");
-        }
-        const expired = out.rows.filter((r) => r.add > 0n && r.position.feedExpired).map((r) => r.position.symbol);
-        if (expired.length) out.warnings.push(`${expired.join(", ")}: the price feed has expired, so ratios use the last published feed.`);
-        return out;
+        return adds;
     }
 
-    function rowFor(p, add) {
-        return { position: p, add, before: viewOf(p, 0n), after: viewOf(p, add) };
+    // tcr: the TCR the op sets (permille or null); tcrOnly: the add is there only to carry a TCR change
+    function rowFor(p, add, tcr = p.tcr, tcrOnly = false) {
+        return {
+            position: p, add, tcr, tcrOnly,
+            tcrChanged: tcr !== p.tcr,
+            before: viewOf(p, 0n), after: viewOf(p, add),
+            tcrAfter: tcrView(tcr, p.feed, viewOf(p, add).cr)
+        };
     }
 
     // ---------- budget ----------
@@ -285,21 +354,22 @@
     }
 
     // ---------- operations ----------
-    // Fees are placeholders; BeetVault sets them before signing.
-    function callOrderUpdateOp(account, p, add) {
+    // Fees are placeholders; BeetVault sets them before signing. tcr: the TCR to leave on the position
+    // (permille, or null for none); the op replaces the old one either way.
+    function callOrderUpdateOp(account, p, add, tcr = p.tcr) {
         return [3, {
             fee: { amount: "0", asset_id: BTS },
             funding_account: account,
             delta_collateral: { amount: add.toString(), asset_id: BTS },
             delta_debt: { amount: "0", asset_id: p.debtId },
-            extensions: p.tcr === null ? {} : { target_collateral_ratio: p.tcr }
+            extensions: tcr === null || tcr === undefined ? {} : { target_collateral_ratio: tcr }
         }];
     }
 
-    // One op per position that gains collateral, weakest first
+    // One op per position that gains collateral, weakest first, each with the TCR its row sets
     function buildOps(account, result) {
         if (!/^1\.2\.\d+$/.test(String(account || ""))) throw new Error("A 1.2.x account id is needed");
-        return result.rows.filter((r) => r.add > 0n).map((r) => callOrderUpdateOp(account, r.position, r.add));
+        return result.rows.filter((r) => r.add > 0n).map((r) => callOrderUpdateOp(account, r.position, r.add, r.tcr));
     }
 
     // Debt asset ids of call orders, and the next page start for get_call_orders_by_account
@@ -328,7 +398,9 @@
 
     return {
         BTS, BTS_PRECISION, UNIT, DEFAULT_MIN_COLLATERAL, BTS_FEE_RESERVE, MIN_TOPUP, WARN_LEVEL,
+        CALL_OVERSHOOT, TARGET_OVER_MCR,
         formatUnits, parseAmount, btsPerDebt, feedOf, positionsFrom, viewOf, plan, spendable,
+        callShare, tcrView, tcrNeedsReset, defaultTargetCr,
         callOrderFee, callOrderUpdateOp, buildOps, debtIdsOf, liquidFrom, bitassetIdsFor
     };
 });

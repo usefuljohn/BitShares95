@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="../shared/fonts.css">
+<title>PoolTool — DaoStreet Workstation</title>
+<!--
+  PoolTool: one liquidity pool against its own order book market.
+  Reads (one socket, via B95.rpc): get_objects, get_limit_orders, get_ticker, get_dynamic_global_properties.
+  Polls (the bridge forwards no subscription notices). Writes nothing: ops 63 / 1 / 61 leave as BeetVault requests.
+-->
+<style>
+  :root {
+    color-scheme: dark; /* native popups (select lists, datalist) follow the dark theme instead of white-on-white */
+    --bg: #070c17; --surface: #0d1527; --card: #121d36; --border: #1e3157;
+    --text: #e2f1ff; --muted: #647d9f; --cyan: #00e5ff; --amber: #ffb300;
+    --bid: #22c55e; --bid-fill: rgba(34, 197, 94, 0.22); --ask: #ef4444; --ask-fill: rgba(239, 68, 68, 0.22);
+    --mono: var(--font-mono);
+    --sans: var(--font-ui);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); padding: 10px 12px; }
+  .mono, input, select, button { font-family: var(--mono); font-size: 12px; }
+  input, select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; }
+  input:focus, select:focus { outline: 1px solid var(--cyan); }
+  option { background: var(--surface); color: var(--text); }
+  option:checked { background: var(--border); color: var(--cyan); }
+  button { background: var(--card); color: var(--cyan); border: 1px solid var(--border); border-radius: 3px; padding: 5px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--cyan); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .muted { color: var(--muted); }
+
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-family: var(--mono); }
+  .top .r { text-align: right; }
+  .top div > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .pick { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; overflow: visible; padding: 1px; }
+  .pick select { max-width: 260px; cursor: pointer; }
+  .pick input { width: 110px; }
+  .pair { font-weight: 700; color: var(--cyan); }
+  .hl { display: inline-block; padding: 0 6px; border-radius: 2px; color: #fff; }
+  .hl.bid { background: #3f6212; } .hl.ask { background: #b91c1c; }
+  .pill { font-size: 11px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); }
+  .pill.ok { color: var(--bid); border-color: rgba(34,197,94,.4); } .pill.err { color: var(--ask); border-color: rgba(239,68,68,.4); }
+
+  .chartbox { margin: 10px 0 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; }
+  .chartbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 11px; }
+  .chartbar label { color: var(--muted); display: flex; gap: 4px; align-items: center; }
+  .chartbar select { padding: 1px 4px; font-size: 11px; }
+  canvas { display: block; width: 100%; height: 330px; cursor: crosshair; }
+  #hover { font-family: var(--mono); font-size: 11px; color: var(--muted); min-height: 16px; }
+
+  .trade { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-family: var(--mono); margin-top: 8px; }
+  .trade label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .trade #amount { width: 100px; }
+  .trade > .venues { flex: 1; }
+  .venue { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .venue.best output { color: var(--bid); font-weight: 700; }
+  .venue.best output::after { content: " ★"; }
+  .venue.bad output { color: var(--ask); }
+  .venue .split { color: var(--muted); font-size: 11px; white-space: normal; }
+  .trade #asset { min-width: 110px; cursor: pointer; }
+  .btns { display: flex; flex-direction: column; gap: 6px; }
+  .btns button { white-space: nowrap; }
+  .opts { flex-basis: 100%; display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 11px; }
+  .opts label { display: flex; gap: 4px; align-items: center; }
+  .opts #slip { width: 50px; padding: 1px 4px; }
+
+  .deposit { margin: 12px auto 0; max-width: 560px; display: grid; grid-template-columns: 150px 1fr auto; gap: 6px 10px; align-items: center;
+             background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; font-family: var(--mono); }
+  .deposit input { width: 150px; }
+  #depEst { color: var(--amber); }
+
+  @media (max-width: 560px) {
+    .chartbar { flex-wrap: wrap; }
+    /* minmax(0, …): the one-line stats may be cut with an ellipsis rather than widen the page */
+    .top { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .top .r { text-align: left; }
+    .top .pick { flex-wrap: wrap; }
+    .pick select { max-width: 100%; min-width: 0; }
+  }
+
+  dialog { margin: auto; width: min(560px, 94vw); background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 14px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h3 { color: var(--cyan); font: 700 13px var(--mono); margin-bottom: 8px; }
+  dialog pre { background: var(--surface); border: 1px solid var(--border); padding: 8px; max-height: 220px; overflow: auto; font: 11px var(--mono); margin: 8px 0; white-space: pre-wrap; word-break: break-all; }
+  dialog .row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  #txSummary { font-family: var(--mono); white-space: pre-line; }
+</style>
+  <link rel="stylesheet" href="../shared/phone.css">
+</head>
+<body>
+
+<section class="top">
+  <div>
+    <div class="pick">Pool:
+      <select id="poolPick" aria-label="Pool">
+        <option value="1.19.0" selected>BTS / TWENTIX · 1.19.0</option>
+        <option value="1.19.48">BTS / XBTSX.USDT · 1.19.48</option>
+        <option value="1.19.133">BTS / IOB.XRP · 1.19.133</option>
+        <option value="1.19.399">BTS / IOB.XLM · 1.19.399</option>
+        <option value="1.19.539">BTS / BTWTY.BTC · 1.19.539</option>
+        <option value="custom">Other pool id…</option>
+      </select>
+      <input id="pool" value="1.19.0" spellcheck="false" aria-label="Pool id" placeholder="1.19.x" hidden>
+      <span id="status" class="pill">connecting</span>
+    </div>
+    <div>Pool Name: <span id="poolName">—</span></div>
+    <div>X Balance: <span id="balX">—</span></div>
+    <div>Y Balance: <span id="balY">—</span></div>
+    <div>X/Y Price: <span id="pxy">—</span></div>
+    <div>Y/X Price: <span id="pyx">—</span></div>
+    <div title="X the pool absorbs for a 1% price move (about X balance ÷ 200), before its fee">Depth per 1% move: <span id="depth1">—</span></div>
+  </div>
+  <div class="r">
+    <div class="pair" id="pair">—</div>
+    <div>Latest Price: <span id="tLast">—</span></div>
+    <div><span class="hl bid">Highest Bid: <span id="tBid">—</span></span></div>
+    <div><span class="hl ask">Lowest Ask: <span id="tAsk">—</span></span></div>
+    <div>24hr Base Volume: <span id="tBaseVol">—</span></div>
+    <div>24hr Quote Volume: <span id="tQuoteVol">—</span></div>
+  </div>
+</section>
+
+<section class="chartbox">
+  <div class="chartbar">
+    <span class="mono"><b id="chartTitle">—</b> <span class="muted">▮ order book · ─ pool incl. its fee · ┆ pool spot</span></span>
+    <span style="display:flex;gap:10px">
+      <label>Range <select id="range"><option>2</option><option>5</option><option selected>10</option><option>25</option><option>50</option></select>%</label>
+      <label>Fit <select id="fit"><option value="book">book</option><option value="all">all</option></select></label>
+    </span>
+  </div>
+  <canvas id="chart"></canvas>
+  <div id="hover"></div>
+</section>
+
+<section class="trade">
+  <div>
+    <label><input type="radio" name="side" id="buy"> Buy</label>
+    <label><input type="radio" name="side" id="sell" checked> Sell</label>
+  </div>
+  <label><span id="amountLabel">Amount to sell</span> <input id="amount" value="100" inputmode="decimal"></label>
+  <select id="asset" aria-label="Asset"><option value="x" selected>X</option><option value="y">Y</option></select>
+  <div class="venues">
+    <div class="venue" id="vMarket"><label><input type="radio" name="venue" value="market"> Use Market =</label><output id="qMarket">—</output></div>
+    <div class="venue" id="vPool"><label><input type="radio" name="venue" value="pool" checked> Use Pool =</label><output id="qPool">—</output></div>
+    <div class="venue" id="vHybrid" title="Splits the amount between the order book and the pool, in one transaction that fills completely or not at all"><label><input type="radio" name="venue" value="hybrid"> Use Hybrid =</label><output id="qHybrid">—</output><span id="qSplit" class="split"></span></div>
+  </div>
+  <div class="btns">
+    <button id="refresh">Update Prices</button>
+    <button id="take" disabled>Take Offer</button>
+  </div>
+  <div class="opts">
+    <label>Slippage <input id="slip" value="1" inputmode="decimal"> %</label>
+    <label><input type="checkbox" id="auto" checked> auto-refresh 15 s</label>
+    <span id="updated"></span>
+  </div>
+</section>
+
+<section class="deposit">
+  <input id="depX" inputmode="decimal" placeholder="0" aria-label="Deposit X"><span id="depXSym">X</span><span id="depEst" class="muted">enter an amount</span>
+  <input id="depY" inputmode="decimal" placeholder="0" aria-label="Deposit Y"><span id="depYSym">Y</span><button id="deposit" disabled>Deposit to LP</button>
+</section>
+
+<dialog id="tx">
+  <h3 id="txTitle">Request</h3>
+  <div id="txSummary"></div>
+  <pre id="txJson"></pre>
+  <div class="row">
+    <label class="mono">Account <input id="account" spellcheck="false" placeholder="name or 1.2.x"></label>
+    <button id="txBeet" disabled>Sign in Beet</button>
+    <button id="txSave" disabled>Download JSON</button>
+    <button id="txClose">Close</button>
+  </div>
+</dialog>
+
+<script src="../shared/b95-bridge.js"></script>
+<script src="../shared/pool-math.js"></script>
+<script src="../shared/beetvault.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const PM = PoolMath;
+
+// ── state ────────────────────────────────────────────────────
+const S = { poolId: $('pool').value, meta: null, pool: null, supply: 0n, orders: [], ticker: null, book: null, at: null };
+const metaCache = new Map();
+
+// ── units ────────────────────────────────────────────────────
+function fmtUnits(n, prec, group = true) {
+  n = BigInt(n);
+  const neg = n < 0n, s = (neg ? -n : n).toString().padStart(prec + 1, '0');
+  let i = s.slice(0, s.length - prec), f = s.slice(s.length - prec);
+  if (group) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  else f = f.replace(/0+$/, '');
+  return (neg ? '-' : '') + i + (f ? '.' + f : '');
+}
+function parseUnits(str, prec) {
+  str = String(str || '').trim();
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(str)) str = str.replace(/,/g, ''); // "1,234.5" grouping only, never a decimal comma
+  const m = /^\s*(\d*)(?:\.(\d*))?\s*$/.exec(str);
+  if (!m || (!m[1] && !m[2])) return 0n;
+  return BigInt((m[1] || '0') + (m[2] || '').padEnd(prec, '0').slice(0, prec));
+}
+const num = (n, prec) => Number(n) / 10 ** prec;
+// `sig` significant digits as a plain decimal (no 1e-8 notation for sat-sized BTC prices)
+const fmtSig = (v, sig) => v >= 1 ? v.toFixed(sig) : v.toFixed(Math.min(20, sig - 1 - Math.floor(Math.log10(v))));
+const fmtP = v => !(v > 0) || !isFinite(v) ? '—' : fmtSig(v, 10);
+const fmtK = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k' : v.toFixed(v >= 10 ? 0 : 2);
+const amt = (n, a) => `${fmtUnits(n, a.precision)} ${a.symbol}`;
+
+// ── chain reads: one socket, 3 calls per refresh ─────────────
+async function loadMeta(poolId) {
+  if (metaCache.has(poolId)) return metaCache.get(poolId);
+  const [pool] = await B95.rpc('get_objects', [[poolId]]);
+  if (!pool || !pool.share_asset) throw new Error(`${poolId} is not a liquidity pool`);
+  const [x, y, share] = await B95.rpc('get_objects', [[pool.asset_a, pool.asset_b, pool.share_asset]]);
+  const meta = { x, y, share, assets: { [x.id]: x, [y.id]: y } };
+  metaCache.set(poolId, meta);
+  return meta;
+}
+
+let inflight = null;
+function refresh() {
+  if (inflight) return inflight;
+  const poolId = S.poolId;
+  if (!S.pool) setStatus('', 'loading'); // a live pool refreshes in place; only a cold load shows "loading"
+  inflight = (async () => {
+    try {
+      const m = await loadMeta(poolId);
+      const [[pool, dyn], orders, ticker] = await Promise.all([
+        B95.rpc('get_objects', [[poolId, m.share.dynamic_asset_data_id]]),
+        B95.rpc('get_limit_orders', [m.x.id, m.y.id, 300]),
+        B95.rpc('get_ticker', [m.y.symbol, m.x.symbol]),
+      ]);
+      if (poolId !== S.poolId) return;
+      Object.assign(S, { meta: m, pool, supply: BigInt(dyn.current_supply), orders, ticker, at: new Date() });
+      S.book = bookSides();
+      render();
+      setStatus('ok', 'live');
+      if (!OPFEES) loadFees();
+    } catch (e) {
+      if (poolId === S.poolId) setStatus('err', e.message);
+    } finally {
+      inflight = null;
+      if (poolId !== S.poolId) refresh(); // pool changed while loading
+    }
+  })();
+  return inflight;
+}
+
+function setStatus(cls, text) {
+  $('status').className = 'pill ' + cls;
+  $('status').textContent = text;
+  $('status').title = text;
+}
+
+// ── derived market data ──────────────────────────────────────
+const spot = () => num(S.pool.balance_b, S.meta.y.precision) / num(S.pool.balance_a, S.meta.x.precision); // Y per X
+
+// Orders in display units: price Y/X, depth in X. Bids sell Y for X, asks sell X for Y.
+function bookSides() {
+  const { x, y } = S.meta, kx = 10 ** x.precision, ky = 10 ** y.precision;
+  const bids = [], asks = [];
+  for (const o of S.orders) {
+    const b = Number(o.sell_price.base.amount), q = Number(o.sell_price.quote.amount), fs = Number(o.for_sale);
+    if (o.sell_price.base.asset_id === y.id) bids.push({ p: (b / ky) / (q / kx), d: fs * q / b / kx });
+    else asks.push({ p: (q / ky) / (b / kx), d: fs / kx });
+  }
+  bids.sort((a, b) => b.p - a.p);
+  asks.sort((a, b) => a.p - b.p);
+  let c = 0; bids.forEach(l => l.c = (c += l.d));
+  c = 0; asks.forEach(l => l.c = (c += l.d));
+  return { bids, asks };
+}
+
+// X the pool takes (below spot) or gives (above spot) for its marginal price, fee included, to reach p
+function poolDepth(p) {
+  const X0 = num(S.pool.balance_a, S.meta.x.precision), P0 = spot(), f = Number(S.pool.taker_fee_percent || 0) / 10000;
+  const lo = P0 * (1 - f), hi = P0 / (1 - f);
+  if (p < lo) return X0 * (Math.sqrt(lo / p) - 1);
+  if (p > hi) return (1 - f) * X0 * (1 - Math.sqrt(hi / p));
+  return 0;
+}
+
+function bookDepth(p) {
+  const { bids, asks } = S.book;
+  let d = 0;
+  if (bids.length && p <= bids[0].p) for (const l of bids) { if (l.p < p) break; d = l.c; }
+  else if (asks.length && p >= asks[0].p) for (const l of asks) { if (l.p > p) break; d = l.c; }
+  return d;
+}
+
+// ── render ───────────────────────────────────────────────────
+function render() {
+  const { x, y, share } = S.meta, t = S.ticker, P0 = spot(), pair = `${x.symbol}/${y.symbol}`;
+  $('poolName').textContent = share.symbol;
+  const po = [...$('poolPick').options].find(o => o.value === S.poolId && o.dataset.custom);
+  if (po) { po.textContent = `${x.symbol} / ${y.symbol} · ${S.poolId}`; po.dataset.loaded = '1'; }
+  $('balX').textContent = amt(S.pool.balance_a, x);
+  $('balY').textContent = amt(S.pool.balance_b, y);
+  $('pxy').textContent = `${fmtP(P0)} ${y.symbol}/${x.symbol}`;
+  $('pyx').textContent = `${fmtP(1 / P0)} ${x.symbol}/${y.symbol}`;
+  $('depth1').textContent = `≈ ${fmtK(num(S.pool.balance_a, x.precision) / 200)} ${x.symbol}`;
+  $('pair').textContent = pair;
+  $('chartTitle').textContent = `${x.symbol}:${y.symbol}`;
+  const u = ` ${y.symbol}/${x.symbol}`;
+  $('tLast').textContent = fmtP(+t.latest) + u;
+  $('tBid').textContent = fmtP(+t.highest_bid) + u;
+  $('tAsk').textContent = fmtP(+t.lowest_ask) + u;
+  $('tBaseVol').textContent = `${t.base_volume} ${y.symbol}`;
+  $('tQuoteVol').textContent = `${t.quote_volume} ${x.symbol}`;
+  // rewriting an option's text repaints the list, so only touch it when the symbol changed
+  [x, y].forEach((a, i) => { const o = $('asset').options[i]; if (o.textContent !== a.symbol) o.textContent = a.symbol; });
+  $('depXSym').textContent = x.symbol;
+  $('depYSym').textContent = y.symbol;
+  $('updated').textContent = `updated ${S.at.toLocaleTimeString()} · ${S.orders.length} orders · pool fee ${Number(S.pool.taker_fee_percent || 0) / 100}%`;
+  draw();
+  updateQuote(false);
+  // re-pair the deposit at the fresh pool ratio, from the side the user typed
+  if ($(depLast === 'x' ? 'depX' : 'depY').value.trim()) pair(depLast); else updateDeposit();
+  savePools();
+}
+
+// ── depth chart ──────────────────────────────────────────────
+let geo = null;
+function draw() {
+  const cv = $('chart'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  if (!S.pool) return;
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  const r = +$('range').value / 100, P0 = spot(), xmin = P0 * (1 - r), xmax = P0 * (1 + r);
+  const { bids, asks } = S.book;
+
+  // Cumulative depth only grows away from spot: the deepest level still inside the range sets the scale
+  const outside = (l, edge) => edge < P0 ? l.p < edge : l.p > edge;
+  let ymax = 0;
+  for (const [levels, edge] of [[bids, xmin], [asks, xmax]]) for (const l of levels) { if (outside(l, edge)) break; ymax = Math.max(ymax, l.c); }
+  if ($('fit').value === 'all' || !ymax) ymax = Math.max(ymax, poolDepth(xmin), poolDepth(xmax));
+  ymax = (ymax || 1) * 1.08;
+
+  const L = 58, R = 10, T = 8, B = 30, pw = W - L - R, ph = H - T - B;
+  const X = p => L + (p - xmin) / (xmax - xmin) * pw, Y = d => T + ph * (1 - d / ymax);
+  geo = { L, pw, xmin, xmax };
+
+  // grid and axes
+  g.font = '10px ' + col('--mono'); g.fillStyle = col('--muted'); g.strokeStyle = 'rgba(100,125,159,0.18)'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const p = xmin + i * (xmax - xmin) / 4, d = i * ymax / 4.32;
+    g.beginPath(); g.moveTo(X(p), T); g.lineTo(X(p), T + ph); g.moveTo(L, Y(d)); g.lineTo(L + pw, Y(d)); g.stroke();
+    // A narrow chart (a phone) labels every other line, so the prices don't run into each other
+    g.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center'; if (pw >= 420 || i % 2 === 0) g.fillText(fmtSig(p, 4), X(p), T + ph + 13);
+    g.textAlign = 'right'; g.fillText(fmtK(d), L - 5, Y(d) + 3);
+  }
+  g.textAlign = 'center';
+  g.fillText(`Price (${S.meta.y.symbol}/${S.meta.x.symbol})`, L + pw / 2, H - 3);
+  g.save(); g.translate(11, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText(`Depth (${S.meta.x.symbol})`, 0, 0); g.restore();
+
+  g.save();
+  g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+
+  // order book staircases
+  const stair = (levels, edge, line, fill) => {
+    if (!levels.length) return;
+    g.beginPath(); g.moveTo(X(levels[0].p), Y(0));
+    let prev = 0;
+    for (const l of levels) {
+      if (outside(l, edge)) break;
+      g.lineTo(X(l.p), Y(prev)); g.lineTo(X(l.p), Y(l.c)); prev = l.c;
+    }
+    g.lineTo(X(edge), Y(prev)); g.lineTo(X(edge), Y(0)); g.closePath();
+    g.fillStyle = col(fill); g.fill();
+    g.strokeStyle = col(line); g.lineWidth = 1.2; g.stroke();
+  };
+  stair(bids, xmin, '--bid', '--bid-fill');
+  stair(asks, xmax, '--ask', '--ask-fill');
+
+  // pool curves (fee included)
+  const f = Number(S.pool.taker_fee_percent || 0) / 10000;
+  const curve = (from, to, line) => {
+    if (!(to > from)) return;
+    g.beginPath();
+    for (let i = 0; i <= 160; i++) { const p = from + (to - from) * i / 160; i ? g.lineTo(X(p), Y(poolDepth(p))) : g.moveTo(X(p), Y(poolDepth(p))); }
+    g.strokeStyle = col(line); g.lineWidth = 2.2; g.stroke();
+  };
+  curve(xmin, P0 * (1 - f), '--bid');
+  curve(P0 / (1 - f), xmax, '--ask');
+
+  // pool spot
+  g.setLineDash([4, 4]); g.strokeStyle = col('--amber'); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(X(P0), T); g.lineTo(X(P0), T + ph); g.stroke();
+  g.restore();
+  g.strokeStyle = col('--border'); g.strokeRect(L + 0.5, T + 0.5, pw, ph);
+}
+
+$('chart').addEventListener('mousemove', e => {
+  if (!geo || !S.pool) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const p = geo.xmin + (e.clientX - rect.left - geo.L) / geo.pw * (geo.xmax - geo.xmin);
+  if (!(p >= geo.xmin && p <= geo.xmax)) { $('hover').textContent = ''; return; }
+  const { x, y } = S.meta;
+  const mv = (p / spot() - 1) * 100;
+  $('hover').textContent = `@ ${fmtP(p)} ${y.symbol}/${x.symbol} (${fmtP(1 / p)} ${x.symbol}/${y.symbol})` +
+    ` · ${mv >= 0 ? '+' : '−'}${Math.abs(mv).toFixed(2)}% from spot` +
+    ` · book ${fmtK(bookDepth(p))} ${x.symbol} · pool ${fmtK(poolDepth(p))} ${x.symbol}`;
+});
+$('chart').addEventListener('mouseleave', () => { $('hover').textContent = ''; });
+
+// ── market vs pool vs hybrid comparator ─────────────────────
+let Q = null, venueTouched = false;
+const slipPermille = () => BigInt(Math.max(0, Math.min(500, Math.round(parseFloat($('slip').value || '0') * 10) || 0)));
+const VENUES = { market: ['vMarket', 'qMarket'], pool: ['vPool', 'qPool'], hybrid: ['vHybrid', 'qHybrid'] };
+
+// Network fees for op 1 (limit order) and op 63 (pool exchange), in BTS satoshis; read once
+let OPFEES = null;
+async function loadFees() {
+  try {
+    const gp = await B95.rpc('get_global_properties', []);
+    OPFEES = { 1: PM.opFee(gp, 1), 63: PM.opFee(gp, 63) };
+    updateQuote(false);
+  } catch { /* fees stay unknown: hybrid is then compared without them */ }
+}
+// Amount of asset `a` in BTS satoshis at the pool's spot price; null for a pool without BTS
+function toCore(amount, a) {
+  const { x, y } = S.meta;
+  if (a.id === '1.3.0') return amount;
+  const core = x.id === '1.3.0' ? 'a' : y.id === '1.3.0' ? 'b' : null;
+  if (!core) return null;
+  const [have, want] = core === 'a' ? [S.pool.balance_b, S.pool.balance_a] : [S.pool.balance_a, S.pool.balance_b];
+  return amount * BigInt(want) / BigInt(have);
+}
+
+function updateQuote(resetVenue = true) {
+  if (resetVenue) venueTouched = false;
+  $('amountLabel').textContent = $('sell').checked ? 'Amount to sell' : 'Amount to buy';
+  Q = null;
+  $('take').disabled = true;
+  for (const [row] of Object.values(VENUES)) $(row).classList.remove('best', 'bad');
+  $('qSplit').textContent = '';
+  if (!S.pool) return;
+  const { x, y, assets } = S.meta, sell = $('sell').checked;
+  const a = $('asset').value === 'x' ? x : y, other = a === x ? y : x;
+  const inA = sell ? a : other, outA = sell ? other : a;
+  const n = parseUnits($('amount').value, a.precision);
+  if (n <= 0n) {
+    for (const [, q] of Object.values(VENUES)) $(q).textContent = $('amount').value.trim() ? 'invalid amount' : '—';
+    return;
+  }
+
+  const fns = {
+    market: v => PM.walkOrderBook(S.orders, v, inA.id, outA.id, assets).expectedOut,
+    pool: v => PM.calculatePoolSwap(S.pool, v, inA.id, 0n, assets).expectedOut,
+  };
+  const res = {};
+  for (const k of ['market', 'pool']) {
+    let amountIn = sell ? n : PM.inputForOutput(fns[k], n), ok = amountIn !== null;
+    if (ok && k === 'market' && sell) ok = PM.walkOrderBook(S.orders, n, inA.id, outA.id, assets).unfilled === 0n;
+    const out = amountIn ? fns[k](amountIn) : 0n;
+    res[k] = { ok: ok && out > 0n, amountIn, out };
+  }
+  res.hybrid = hybridQuote(fns, n, sell, inA, outA);
+
+  // Best single venue, then hybrid only if its gain over that venue pays for the extra operation
+  const m = res.market, p = res.pool, h = res.hybrid;
+  let best = null;
+  if (m.ok && p.ok) best = sell ? (m.out >= p.out ? 'market' : 'pool') : (m.amountIn <= p.amountIn ? 'market' : 'pool');
+  else best = m.ok ? 'market' : p.ok ? 'pool' : null;
+  if (h.ok) {
+    const single = best && res[best];
+    const gain = !single ? null : sell ? h.out - single.out : single.amountIn - h.amountIn, gainA = sell ? outA : inA;
+    const extraFee = !single || !OPFEES ? null : OPFEES[best === 'market' ? 63 : 1];
+    const bts = assets['1.3.0'] || { precision: 5, symbol: 'BTS' };
+    const gainCore = gain === null ? null : toCore(gain, gainA);
+    let note = '';
+    if (!single) { best = 'hybrid'; note = 'only the split fills'; }
+    else if (gain <= 0n) note = 'no gain over one venue';
+    else if (extraFee == null || gainCore == null) { best = 'hybrid'; note = `+${amt(gain, gainA)} (extra op fee not compared)`; }
+    else if (gainCore > extraFee) { best = 'hybrid'; note = `+${amt(gain, gainA)} vs one venue, more than the ${amt(extraFee, bts)} extra op fee`; }
+    else note = `+${amt(gain, gainA)} vs one venue, less than the ${amt(extraFee, bts)} extra op fee`;
+    $('qSplit').textContent = `${h.bookPct}% book / ${100 - h.bookPct}% pool · ${note}`;
+  }
+
+  for (const [k, [row, q]] of Object.entries(VENUES)) {
+    const r = res[k];
+    $(q).textContent = r.ok ? (sell ? amt(r.out, outA) : amt(r.amountIn, inA)) : r.why || 'not enough depth';
+    if (!r.ok && !r.why) $(row).classList.add('bad');
+  }
+  if (best) {
+    $(VENUES[best][0]).classList.add('best');
+    if (!venueTouched) document.querySelector(`input[name=venue][value=${best}]`).checked = true;
+  }
+  Q = { inA, outA, res };
+  syncTake();
+}
+
+// Optimal book/pool split of the whole amount (PoolMath.splitSwap). Sell: split the input to
+// maximise output. Buy: split the output to minimise input. Both legs must be non-trivial,
+// otherwise hybrid is just one of the single venues.
+function hybridQuote(fns, n, sell, inA, outA) {
+  const bookIn = v => { const w = PM.walkOrderBook(S.orders, v, inA.id, outA.id, S.meta.assets); return w.unfilled > 0n ? null : w.expectedOut; };
+  let legs;
+  if (sell) {
+    const s = PM.splitSwap(bookIn, fns.pool, n);
+    if (!s) return { ok: false };
+    legs = { market: { amountIn: s.a, out: s.a ? fns.market(s.a) : 0n }, pool: { amountIn: s.b, out: s.b ? fns.pool(s.b) : 0n } };
+  } else {
+    const cost = { market: v => PM.inputForOutput(fns.market, v), pool: v => PM.inputForOutput(fns.pool, v) };
+    const s = PM.splitSwap(cost.market, cost.pool, n, { minimise: true });
+    if (!s) return { ok: false };
+    const leg = (k, want) => { const i = want ? cost[k](want) : 0n; return { amountIn: i, out: i ? fns[k](i) : 0n }; };
+    legs = { market: leg('market', s.a), pool: leg('pool', s.b) };
+  }
+  const { market: lm, pool: lp } = legs;
+  if (!(lm.amountIn > 0n && lp.amountIn > 0n && lm.out > 0n && lp.out > 0n)) return { ok: false, why: 'no split helps' };
+  const shareBase = sell ? lm.amountIn + lp.amountIn : lm.out + lp.out;
+  const bookPct = Math.round(Number((sell ? lm.amountIn : lm.out) * 1000n / shareBase) / 10);
+  return { ok: true, amountIn: lm.amountIn + lp.amountIn, out: lm.out + lp.out, legs, bookPct };
+}
+function syncTake() {
+  const v = document.querySelector('input[name=venue]:checked').value;
+  $('take').disabled = !(Q && Q.res[v].ok);
+}
+
+// One leg as an operation, its minimum to receive set by the slippage
+function legOp(venue, amountIn, inA, outA, slip) {
+  const fee = { amount: '0', asset_id: '1.3.0' }, sellAmt = { amount: String(amountIn), asset_id: inA.id };
+  if (venue === 'pool') {
+    const minOut = PM.calculatePoolSwap(S.pool, amountIn, inA.id, slip, S.meta.assets).minReceive;
+    return { minOut, op: [63, { fee, account: null, pool: S.poolId, amount_to_sell: sellAmt, min_to_receive: { amount: String(minOut), asset_id: outA.id }, extensions: [] }] };
+  }
+  // Limit price below the walked fills by the slippage; fill_or_kill so nothing rests on the book
+  const minOut = PM.walkOrderBook(S.orders, amountIn, inA.id, outA.id, S.meta.assets).grossOut * (1000n - slip) / 1000n;
+  return { minOut, op: [1, { fee, seller: null, amount_to_sell: sellAmt, min_to_receive: { amount: String(minOut), asset_id: outA.id }, expiration: null, fill_or_kill: true, extensions: {} }] };
+}
+
+$('take').addEventListener('click', () => {
+  const v = document.querySelector('input[name=venue]:checked').value, r = Q.res[v], { inA, outA } = Q, slip = slipPermille();
+  const legLine = (k, l, m) => k === 'market'
+    ? `Sell ${amt(l.amountIn, inA)} · expect ${amt(l.out, outA)} after market fee · at least ${amt(m.minOut, outA)} before it`
+    : `Sell ${amt(l.amountIn, inA)} · expect ${amt(l.out, outA)} · at least ${amt(m.minOut, outA)}`;
+  if (v === 'hybrid') {
+    const mk = legOp('market', r.legs.market.amountIn, inA, outA, slip), pl = legOp('pool', r.legs.pool.amountIn, inA, outA, slip);
+    openTx(`Hybrid · op 1 + op 63 · ${S.poolId}`,
+      `Book (op 1, fill or kill): ${legLine('market', r.legs.market, mk)}\n` +
+      `Pool (op 63): ${legLine('pool', r.legs.pool, pl)}\n` +
+      `Total: sell ${amt(r.amountIn, inA)}, expect ${amt(r.out, outA)} · slippage ${Number(slip) / 10}% per leg\n` +
+      `One transaction: if either leg cannot fill within its slippage, neither trades.`,
+      [mk.op, pl.op]);
+    return;
+  }
+  const { op, minOut } = legOp(v, r.amountIn, inA, outA, slip);
+  openTx(v === 'pool' ? `Pool swap · op 63 · ${S.poolId}` : `Market take · op 1 (fill or kill)`,
+    `Sell ${amt(r.amountIn, inA)}\nExpect ${amt(r.out, outA)}${v === 'market' ? ' (after market fee)' : ''}\n` +
+    `Receive at least ${amt(minOut, outA)}${v === 'market' ? ' before market fee' : ''} · slippage ${Number(slip) / 10}%`, [op]);
+});
+
+// ── paired LP deposit ────────────────────────────────────────
+let depLast = 'x';
+function pair(from) {
+  if (!S.pool) return;
+  depLast = from;
+  const { x, y } = S.meta, [src, dst, sa, da] = from === 'x' ? ['depX', 'depY', x, y] : ['depY', 'depX', y, x];
+  const n = parseUnits($(src).value, sa.precision);
+  $(dst).value = n > 0n ? fmtUnits(PM.pairedAmount(S.pool, n, sa.id, true), da.precision, false) : '';
+  updateDeposit();
+}
+let DEP = null;
+function updateDeposit() {
+  DEP = null;
+  $('deposit').disabled = true;
+  if (!S.pool) return;
+  const { x, y, share } = S.meta;
+  const a = parseUnits($('depX').value, x.precision), b = parseUnits($('depY').value, y.precision);
+  if (a <= 0n || b <= 0n) { $('depEst').textContent = 'enter an amount'; return; }
+  const d = PM.estimateDeposit(S.pool, a, b, S.supply, share.options.max_supply);
+  if (d.shares <= 0n) { $('depEst').textContent = 'too small to mint a share'; return; }
+  const pct = Number(d.shares * 1000000n / (S.supply + d.shares)) / 10000;
+  $('depEst').textContent = `≈ ${amt(d.shares, share)} · ${pct}% of pool`;
+  DEP = { a, b, d };
+  $('deposit').disabled = false;
+}
+$('depX').addEventListener('input', () => pair('x'));
+$('depY').addEventListener('input', () => pair('y'));
+$('deposit').addEventListener('click', () => {
+  const { x, y, share } = S.meta, { a, b, d } = DEP, fee = { amount: '0', asset_id: '1.3.0' };
+  const op = [61, { fee, account: null, pool: S.poolId, amount_a: { amount: String(a), asset_id: x.id }, amount_b: { amount: String(b), asset_id: y.id }, extensions: [] }];
+  const dust = d.dustA > 0n || d.dustB > 0n ? `\nPool takes ${amt(d.takeA, x)} + ${amt(d.takeB, y)}; the rest stays with you` : '';
+  openTx(`LP deposit · op 61 · ${S.poolId}`, `Deposit ${amt(a, x)} + ${amt(b, y)}\nEstimate ${amt(d.shares, share)}${dust}`, [op]);
+});
+
+// ── BeetVault hand-off (one shared dialog) ───────────────────
+let TX = null, txReq = null, txSeq = 0, txTimer = null;
+function openTx(title, summary, ops) {
+  TX = { title, ops };
+  $('txTitle').textContent = title;
+  $('txSummary').textContent = summary;
+  $('tx').showModal();
+  buildTx();
+}
+function showReq(req, msg) {
+  txReq = req;
+  $('txJson').textContent = req ? BeetVault.requestJson(req) : msg;
+  $('txBeet').disabled = $('txSave').disabled = !req;
+}
+function buildTx() {
+  if (!TX || TX.sent) return; // a sent dialog stays locked until it's reopened
+  const seq = ++txSeq, name = $('account').value.trim();
+  clearTimeout(txTimer);
+  if (!name) return showReq(null, 'Enter the account that will sign this transaction.');
+  showReq(null, 'Building BeetVault request…');
+  txTimer = setTimeout(async () => {
+    try {
+      const [acc, dgp] = await Promise.all([B95.resolveAccount(name), B95.rpc('get_dynamic_global_properties', [])]);
+      if (seq !== txSeq) return;
+      const expiration = BeetVault.expirationFrom(dgp.time);
+      const ops = TX.ops.map(([code, body]) => {
+        const o = { ...body };
+        if (code === 1) Object.assign(o, { seller: acc.id, expiration }); else o.account = acc.id;
+        return [code, o];
+      });
+      showReq(BeetVault.buildRequest(ops, { appName: 'PoolTool', expiration }));
+    } catch (e) {
+      if (seq === txSeq) showReq(null, `Could not build the request: ${e.message}`);
+    }
+  }, 300);
+}
+$('account').addEventListener('input', buildTx);
+// The dialog's operations were priced from the pool as it was when it opened, and the sent
+// transaction is about to move it: lock the dialog (reopening it prices from the reloaded pool),
+// and reload the pool once the signer's balances change (it confirmed) or BeetVault's timeout passes
+function sent(req) {
+  const [signerId] = BeetVault.signerIds(req);
+  TX.sent = true;
+  ++txSeq;
+  clearTimeout(txTimer);
+  showReq(null, 'Sent to the wallet. Close this dialog and build the next transaction once the pool reloads: this one was priced from the reserves before it.');
+  if (!signerId) return;
+  BeetVault.watchAfterSend({
+    read: () => B95.rpc('get_account_balances', [signerId, []]).then(BeetVault.balancesKey),
+    onSettled: () => refresh()
+  });
+}
+$('txBeet').addEventListener('click', () => { if (txReq && BeetVault.launchDeeplink(txReq)) sent(txReq); });
+$('txSave').addEventListener('click', () => {
+  if (txReq && BeetVault.downloadRequest(txReq, `pooltool-${TX.ops.map(o => o[0]).join('+')}-${S.poolId}-${Date.now()}.json`)) sent(txReq);
+});
+$('txClose').addEventListener('click', () => $('tx').close());
+
+// ── wiring ───────────────────────────────────────────────────
+// Pool picker: a real <select> always lists every pool (a datalist filters by the typed text).
+// "Other pool id…" reveals the #pool text box; a custom id that loads is added to the list.
+const pick = $('poolPick'), poolBox = $('pool');
+function showPoolBox(on) {
+  poolBox.hidden = !on;
+  if (on) { poolBox.value = ''; poolBox.focus(); }
+  else { poolBox.value = S.poolId; pick.value = S.poolId; }
+}
+function addPoolOption(id) {
+  if ([...pick.options].some(o => o.value === id)) return;
+  const o = new Option(id, id);
+  o.dataset.custom = '1';
+  pick.insertBefore(o, pick.querySelector('option[value=custom]'));
+}
+pick.addEventListener('change', () => {
+  if (pick.value === 'custom') return showPoolBox(true);
+  poolBox.hidden = true;
+  poolBox.value = pick.value;
+  poolBox.dispatchEvent(new Event('change'));
+});
+// Remember the last pool and custom pools that loaded (per browser; harmless when storage is unavailable)
+const POOLS_KEY = 'pooltool.pools.v1';
+function savePools() {
+  try {
+    const custom = {};
+    for (const o of pick.options) if (o.dataset.custom && o.dataset.loaded) custom[o.value] = o.textContent;
+    localStorage.setItem(POOLS_KEY, JSON.stringify({ last: S.poolId, custom }));
+  } catch {}
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(POOLS_KEY) || 'null');
+  if (saved) {
+    for (const [id, label] of Object.entries(saved.custom || {})) {
+      if (!/^1\.19\.\d+$/.test(id)) continue;
+      addPoolOption(id);
+      const o = pick.querySelector(`option[value="${id}"]`);
+      o.textContent = label; o.dataset.loaded = '1';
+    }
+    if (/^1\.19\.\d+$/.test(saved.last || '') && pick.querySelector(`option[value="${saved.last}"]`)) {
+      pick.value = poolBox.value = S.poolId = saved.last;
+    }
+  }
+} catch {}
+poolBox.addEventListener('keydown', e => { if (e.key === 'Escape') showPoolBox(false); });
+poolBox.addEventListener('blur', () => { if (!poolBox.value.trim()) showPoolBox(false); });
+$('pool').addEventListener('change', () => {
+  const id = $('pool').value.trim();
+  if (!/^1\.19\.\d+$/.test(id)) { setStatus('err', 'pool id is 1.19.x'); return; }
+  addPoolOption(id);
+  pick.value = id;
+  poolBox.hidden = true;
+  if (id === S.poolId && S.pool) return;
+  Object.assign(S, { poolId: id, pool: null, book: null });
+  $('depX').value = $('depY').value = '';
+  draw(); updateQuote(); updateDeposit();
+  refresh();
+});
+['buy', 'sell', 'asset', 'amount'].forEach(id => $(id).addEventListener('input', () => updateQuote()));
+$('slip').addEventListener('input', () => updateQuote(false));
+// Slippage is applied in 0.1% steps, capped at 50%: show the value actually used once the user leaves the box
+$('slip').addEventListener('change', () => { $('slip').value = String(Number(slipPermille()) / 10); updateQuote(false); });
+document.querySelectorAll('input[name=venue]').forEach(r => r.addEventListener('change', () => { venueTouched = true; syncTake(); }));
+$('refresh').addEventListener('click', () => refresh());
+['range', 'fit'].forEach(id => $(id).addEventListener('change', draw));
+window.addEventListener('resize', draw);
+// Polling pauses in a background tab: catch up as soon as it is visible again
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && $('auto').checked && nodeOnline && S.pool && !$('tx').open && Date.now() - S.at > 5000) refresh();
+});
+
+let nodeOnline = !B95.embedded, nodeUrl = null;
+B95.onContext(({ account, node }) => {
+  if (account && !$('account').value) $('account').value = account.name;
+  if (!B95.embedded) return;
+  nodeOnline = node.status === 'online';
+  $('refresh').disabled = !nodeOnline;
+  if (!nodeOnline) { setStatus(node.status === 'offline' ? 'err' : '', node.status || 'connecting'); return; }
+  if (node.url !== nodeUrl || !S.pool) { nodeUrl = node.url; refresh(); }
+});
+if (!B95.embedded) refresh();
+
+// Poll: the bridge passes only get_* reads, so there is no push feed to subscribe to
+setInterval(() => {
+  if ($('auto').checked && nodeOnline && B95.visible() && !$('tx').open && S.pool) refresh();
+}, 15000);
+</script>
+</body>
+</html>

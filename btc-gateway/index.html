@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>BTWTY.BTC Gateway</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../shared/phone.css">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">&#8383;</div>
+        <div>
+          <h1 class="brand-title" id="gateway-title">BTWTY.BTC Gateway</h1>
+          <p class="brand-sub">
+            <span>Bitcoin &harr; BitShares</span>
+            <span class="net-pill" id="network-pill">mainnet</span>
+          </p>
+        </div>
+      </div>
+      <div class="status-pill" id="status-pill" title="Checking gateway status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-text">Checking status…</span>
+      </div>
+    </header>
+
+    <div class="banner danger" id="api-error-banner" hidden>
+      <span id="api-error-text">Unable to connect to the gateway API.</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="retry-info-btn">Retry</button>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Gateway actions">
+      <button type="button" class="tab-btn" role="tab" id="tab-reserves" aria-selected="true" aria-controls="panel-reserves">
+        [ Reserves ]
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-deposit" aria-selected="false" aria-controls="panel-deposit">
+        [ Deposit BTC ]
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-withdraw" aria-selected="false" aria-controls="panel-withdraw">
+        [ Withdraw BTC ]
+      </button>
+    </nav>
+
+    <!-- RESERVES TAB -->
+    <section id="panel-reserves" role="tabpanel" aria-labelledby="tab-reserves">
+      <div class="card">
+        <div class="reserve-card-header">
+          <h2 class="card-title">Reserve Nominal // Proof of Backing</h2>
+          <span class="reserve-badge" id="reserve-status-badge">CHECKING...</span>
+        </div>
+        <p class="card-desc">
+          Live aggregate reserve nominal vs. circulating BitShares asset supply.
+          Zero customer or wallet addresses are exposed. The circulating supply is also
+          checked against your own BitShares node.
+        </p>
+
+        <div class="reserve-grid">
+          <div class="reserve-stat">
+            <div class="reserve-label">TOTAL CUSTODIED RESERVES (BTC)</div>
+            <div class="reserve-value" id="reserve-total-btc">—</div>
+            <div class="reserve-sub" id="reserve-total-sat">Awaiting telemetry...</div>
+          </div>
+
+          <div class="reserve-stat">
+            <div class="reserve-label">
+              CIRCULATING LIABILITIES (<span class="asset-symbol">BTWTY.BTC</span>)
+            </div>
+            <div class="reserve-value" id="reserve-circulating-bts">—</div>
+            <div class="reserve-sub" id="reserve-circulating-sat">Awaiting telemetry...</div>
+            <div class="reserve-sub chain-check" id="reserve-chain-check" hidden></div>
+          </div>
+
+          <div class="reserve-stat reserve-stat-ratio">
+            <div class="reserve-label">RESERVE BACKING RATIO</div>
+            <div class="reserve-value" id="reserve-backing-ratio">—</div>
+            <div class="retro-meter" role="progressbar" aria-label="Reserve backing ratio" id="reserve-meter"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+        </div>
+
+        <p class="feedback warn" id="reserve-error" hidden></p>
+
+        <div class="reserve-meta">
+          <span class="reserve-meta-text" id="reserve-updated-at">Last sync: —</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-reserves-btn">
+            Refresh Nominal
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPOSIT TAB -->
+    <section id="panel-deposit" role="tabpanel" aria-labelledby="tab-deposit" hidden>
+      <div class="card">
+        <h2 class="card-title">Get your Bitcoin deposit address</h2>
+        <p class="card-desc">
+          Enter your BitShares account name to view your personal BTC deposit address.
+          BTC sent to this address is credited automatically as <strong class="asset-symbol">BTWTY.BTC</strong>.
+        </p>
+
+        <div class="desktop-account" id="desktop-account" hidden>
+          <span id="desktop-account-text">Not logged in on the desktop.</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="desktop-login-btn">Log in</button>
+        </div>
+
+        <form id="deposit-form" novalidate>
+          <label class="field-label" for="bts-account-input">BitShares account name</label>
+          <div class="input-row">
+            <input
+              id="bts-account-input"
+              name="bts_account"
+              type="text"
+              class="input"
+              placeholder="e.g. alice-bts"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="63"
+              required
+            >
+            <button type="submit" class="btn btn-primary" id="deposit-submit-btn">
+              Show deposit address
+            </button>
+          </div>
+          <p class="hint" id="bts-account-hint">
+            Lowercase letters, numbers, hyphens, or dots (for example: <code>alice-bts</code>).
+          </p>
+          <p class="feedback error" id="deposit-error" hidden></p>
+        </form>
+
+        <div class="deposit-result" id="deposit-result" hidden>
+          <div class="address-layout">
+            <div class="qr-frame" id="deposit-qr" aria-label="Bitcoin deposit QR code"></div>
+            <div class="address-details">
+              <div class="account-tag">
+                Deposit address for BitShares account <strong id="result-bts-account"></strong>
+              </div>
+              <div class="address-box" id="result-btc-address" aria-label="Bitcoin deposit address"></div>
+              <div class="action-row">
+                <button type="button" class="btn btn-primary btn-sm" id="copy-deposit-btn">
+                  Copy address
+                </button>
+                <a class="btn btn-secondary btn-sm" id="wallet-uri-link" href="#">
+                  Open in wallet
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="chips">
+            <div class="chip">
+              <div class="chip-label">Minimum deposit</div>
+              <div class="chip-value" id="chip-min-deposit">—</div>
+            </div>
+            <div class="chip">
+              <div class="chip-label">Deposit fee</div>
+              <div class="chip-value" id="chip-deposit-fee">—</div>
+            </div>
+            <div class="chip">
+              <div class="chip-label">Confirmations</div>
+              <div class="chip-value" id="chip-confirmations">—</div>
+            </div>
+          </div>
+
+          <div class="callout warn">
+            <strong>Important:</strong> Send <strong>only Bitcoin (BTC)</strong> on the
+            <span id="deposit-network-name">Bitcoin mainnet</span> network to this address.
+            Deposits below the minimum deposit are not credited. Your BitShares account
+            <strong id="warning-bts-account"></strong> will receive
+            <strong class="asset-symbol">BTWTY.BTC</strong> after confirmation.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WITHDRAW TAB -->
+    <section id="panel-withdraw" role="tabpanel" aria-labelledby="tab-withdraw" hidden>
+      <div class="card">
+        <div class="step-header">
+          <span class="step-num">1</span>
+          <h2 class="step-title">Enter your receiving Bitcoin address</h2>
+        </div>
+        <label class="field-label" for="withdraw-btc-input">Bitcoin destination address</label>
+        <input
+          id="withdraw-btc-input"
+          type="text"
+          class="input mono"
+          placeholder="bc1q... (SegWit), bc1p... (Taproot), 1..., or 3..."
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+        >
+        <p class="feedback" id="withdraw-addr-feedback" hidden></p>
+        <p class="hint" id="withdraw-addr-hint">
+          Supports Native SegWit (bech32), Taproot (bech32m), P2SH, and Legacy addresses.
+          Checked locally before you send.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="step-header">
+          <span class="step-num">2</span>
+          <h2 class="step-title">Choose withdrawal amount</h2>
+        </div>
+        <label class="field-label" for="withdraw-amount-input">
+          Amount (<span class="asset-symbol">BTWTY.BTC</span>)
+        </label>
+        <input
+          id="withdraw-amount-input"
+          type="text"
+          inputmode="decimal"
+          class="input mono"
+          placeholder="0.00100000"
+          autocomplete="off"
+        >
+        <div class="balance-row" id="withdraw-balance-row" hidden>
+          <span>Balance of <strong id="withdraw-balance-account"></strong>:
+            <strong class="mono" id="withdraw-balance">—</strong></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="withdraw-max-btn" disabled>Use max</button>
+        </div>
+        <p class="feedback" id="withdraw-amount-feedback" hidden></p>
+
+        <div class="breakdown">
+          <div class="breakdown-row">
+            <span>Withdrawal amount</span>
+            <span class="breakdown-val" id="bd-gross">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span>Gateway flat fee</span>
+            <span class="breakdown-val" id="bd-gw-fee">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span id="bd-net-fee-label">Estimated BTC network fee</span>
+            <span class="breakdown-val" id="bd-net-fee">—</span>
+          </div>
+          <div class="breakdown-row total">
+            <span>Estimated BTC received</span>
+            <span class="breakdown-val" id="bd-receive">—</span>
+          </div>
+        </div>
+        <p class="hint" id="withdraw-fee-note">
+          Minimum withdrawal: <strong id="min-withdraw-text">—</strong>.
+          The Bitcoin miner fee is deducted from the payout at broadcast time.
+        </p>
+      </div>
+
+      <div class="card" id="withdraw-step-3">
+        <div class="step-header">
+          <span class="step-num">3</span>
+          <h2 class="step-title">Send this transfer from your BitShares wallet</h2>
+        </div>
+        <p class="card-desc" id="step3-incomplete-msg">
+          Complete steps 1 and 2 above to generate the exact transfer fields and memo for your BitShares wallet.
+        </p>
+
+        <div id="step3-instructions" hidden>
+          <div class="transfer-list">
+            <div class="transfer-item">
+              <div class="transfer-item-body">
+                <div class="transfer-item-label">To account</div>
+                <div class="transfer-item-value" id="tx-to">—</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm copy-field-btn" data-copy-target="tx-to" data-copy-label="To account">
+                Copy
+              </button>
+            </div>
+
+            <div class="transfer-item">
+              <div class="transfer-item-body">
+                <div class="transfer-item-label">Asset</div>
+                <div class="transfer-item-value" id="tx-asset">—</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm copy-field-btn" data-copy-target="tx-asset" data-copy-label="Asset">
+                Copy
+              </button>
+            </div>
+
+            <div class="transfer-item">
+              <div class="transfer-item-body">
+                <div class="transfer-item-label">Amount</div>
+                <div class="transfer-item-value" id="tx-amount">—</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm copy-field-btn" data-copy-target="tx-amount" data-copy-label="Amount">
+                Copy
+              </button>
+            </div>
+
+            <div class="transfer-item highlight">
+              <div class="transfer-item-body">
+                <div class="transfer-item-label">Memo (required)</div>
+                <div class="transfer-item-value" id="tx-memo">—</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm copy-field-btn" data-copy-target="tx-memo" data-copy-label="Memo">
+                Copy memo
+              </button>
+            </div>
+          </div>
+
+          <div class="callout danger">
+            <strong>Required:</strong> Include the exact memo above when sending your BitShares transfer.
+            A transfer without a valid <code>btc:&lt;address&gt;</code> memo, below the minimum withdrawal,
+            or directed to a gateway address will be rejected and <strong>is not refunded automatically</strong>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Static deposit address mode (one address per BitShares account).</span>
+      <span>Gateway: <span class="mono" id="footer-gateway">—</span></span>
+      <button type="button" class="btn btn-secondary btn-sm" id="open-pools-btn" hidden>BTC pools &#8599;</button>
+    </footer>
+  </main>
+
+  <script src="../shared/b95-bridge.js"></script>
+  <script src="config.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

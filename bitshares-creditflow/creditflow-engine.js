@@ -1,8 +1,8 @@
 /**
- * BitShares95 CreditFlow Engine (shared, zero dependency)
+ * DaoStreet CreditFlow Engine (shared, zero dependency)
  *
  * The single source of truth for BitShares credit-offer valuation. Loaded by
- * CreditFlow's pages and other desktop apps via <script src>, and by Node tools via require().
+ * offers.html and credit-3d via <script src>, and by Node tools via require().
  * Node 22+ provides the global WebSocket this relies on.
  *
  * Browser: window.CreditFlowEngine      Node: module.exports
@@ -16,7 +16,6 @@
     ? window.B95.NODE_URLS
     : [
         "wss://api.bts.mobi/ws",
-        "wss://node.xbts.io/ws",
         "wss://api.bitshares.bhuz.info/ws",
         "wss://btsws.roelandp.nl/ws",
         "wss://dex.iobanker.com/ws"
@@ -52,7 +51,7 @@
     { offerId: '1.21.667', symbol: 'XBTSX.A', assetId: '1.3.6620', pricing: 'chained', poolId: '1.19.532', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Crypto', managedBy: 'human' }
   ];
   // Other people's offers, shown only by pages that ask for them (offers.html);
-  // every other caller stays on MONITORED_OFFERS
+  // credit-3d and other callers stay on MONITORED_OFFERS
   const EXTERNAL_OFFERS = [
     { offerId: '1.21.687', symbol: 'USDT', assetId: '1.3.5589', pricing: 'stable', category: 'USD-pegged', managedBy: 'external', account: 'akledirs-account' },
     { offerId: '1.21.688', symbol: 'XBTSX.USDC', assetId: '1.3.5902', pricing: 'stable', category: 'USD-pegged', managedBy: 'external', account: 'akledirs-account' }
@@ -91,7 +90,7 @@
     statusListener(state, text);
   }
 
-  // Bridge mode helper: if embedded in BitShares95 desktop, use shared WebSocket via B95
+  // Bridge mode helper: if embedded in BitShares Workstation desktop, use shared WebSocket via B95
   function isBridgeMode() {
     return typeof window !== 'undefined' && !!(window.B95 && window.B95.embedded);
   }
@@ -107,7 +106,7 @@
   async function connectToNode() {
     if (isBridgeMode()) {
       if (isConnected()) return;
-      updateStatus('connecting', 'Waiting for BitShares95 node...');
+      updateStatus('connecting', 'Waiting for BitShares Workstation node...');
       // The desktop tries each of its nodes in turn (8 s apiece), so allow for that
       await new Promise((resolve) => {
         const timeout = setTimeout(done, BRIDGE_WAIT_MS);
@@ -120,8 +119,8 @@
         bridgeWaiters.push(done);
       });
       if (!isConnected()) {
-        updateStatus('error', 'BitShares95 node not ready');
-        throw new Error('BitShares95 desktop node is not connected');
+        updateStatus('error', 'BitShares Workstation node not ready');
+        throw new Error('BitShares Workstation desktop node is not connected');
       }
       return;
     }
@@ -204,7 +203,7 @@
     });
   }
 
-  // If embedded in BitShares95, mirror the desktop's node status. One listener
+  // If embedded in BitShares Workstation, mirror the desktop's node status. One listener
   // for the page's lifetime; connectToNode() waits on it through bridgeWaiters.
   const BRIDGE_WAIT_MS = 30000;
   const bridgeWaiters = [];
@@ -212,7 +211,7 @@
     window.B95.onContext((ctx) => {
       const status = ctx.node?.status;
       if (status === 'online') {
-        const host = ctx.node.url ? new URL(ctx.node.url).host : 'BitShares95';
+        const host = ctx.node.url ? new URL(ctx.node.url).host : 'BitShares Workstation';
         connectedHost = host;
         updateStatus('connected', `Connected via B95 (${host})`);
         bridgeWaiters.slice().forEach(done => done());

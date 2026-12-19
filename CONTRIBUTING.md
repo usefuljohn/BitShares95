@@ -52,7 +52,8 @@ bridge and a BeetVault request.
 
 ## Registering the app on the desktop
 
-Add an entry to `APPS` in `index.html`:
+Add an entry to `APPS` in `shared/apps.js`. The desktop (`index.html`) and the phone page
+(`mobile.html`) both load it:
 
 ```js
 { id: 'myapp', title: 'My App', windowTitle: 'My App - What it does', emoji: '🧭',
@@ -70,13 +71,14 @@ The site sends a strict security policy, and every app runs on the same origin a
 desktop. Apps on the main site must follow these rules:
 
 - **No outside scripts or stylesheets.** Ship everything in your folder.
-- **No `https:` requests by default.** Only `wss:` node connections are allowed. If your app
-  needs an API, say which host and why in your pull request.
+- **No `https:` requests by default.** Only `wss:` node connections are allowed, plus the
+  BTWTY.BTC gateway at `https://btc.bitshares95.com`. If your app needs an API, say which host and why in your pull request.
 - **Read-only node calls.** Through the desktop, `B95.rpc` allows only `get_`, `lookup_` and
   `list_` methods on the database and history APIs.
 - **Transactions go through BeetVault only.** Never ask for a key, password or seed phrase.
 - **Talk to the desktop through `B95` only.** Don't reach into `window.parent`, `top` or other
   apps' windows.
+- **Link `../shared/phone.css` after your own styles.** It makes controls touch-sized on phones.
 - **Prefix storage keys with your app's id.** All apps share one `localStorage`. Don't read or
   write `b95-*` keys or another app's keys.
 - **Readable code.** No `eval`, `new Function` or minified or encoded code.
@@ -90,7 +92,7 @@ desktop. Apps on the main site must follow these rules:
 1. The maintainer reads all of your app's code, including every operation it builds.
 2. Your pull request is merged, so GitHub lists you as a contributor.
 3. The maintainer adds your app to the upstream source and republishes this repository. Your
-   `index.html` entry may be adjusted along the way. The republish commit credits you as
+   `shared/apps.js` entry may be adjusted along the way. The republish commit credits you as
    co-author.
 
 ## Keeping your fork up to date
@@ -102,7 +104,7 @@ git remote add upstream <this repository's clone URL>
 git pull upstream main
 ```
 
-If both you and upstream added `APPS` entries, `index.html` will conflict. Keep both entries.
+If both you and upstream added `APPS` entries, `shared/apps.js` will conflict. Keep both entries.
 
 ## Reporting a security problem
 

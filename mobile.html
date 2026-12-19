@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#242933">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="DaoStreet">
+  <link rel="stylesheet" href="shared/fonts.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%232e3440' stroke='%2388c0d0' stroke-width='2'/%3E%3Cpath d='M10 20l6-9 6 9z' fill='none' stroke='%23eceff4' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='11' r='2.4' fill='%2388c0d0'/%3E%3Ccircle cx='10' cy='20' r='2.4' fill='%23a3be8c'/%3E%3Ccircle cx='22' cy='20' r='2.4' fill='%23ebcb8b'/%3E%3C/svg%3E">
+  <title>DaoStreet Workstation</title>
+  <style>
+    /* The desktop's palette (after Nord, MIT, arcticicestudio), laid out for phones: 17px body text,
+       44px touch targets, inputs at 17px so iOS doesn't zoom in on focus, and the notch and home bar
+       kept clear with safe-area insets. Fixed full-screen layers instead of 100vh, which iOS Safari
+       measures past its toolbars. */
+    :root {
+      --bg0: #242933;
+      --bg1: #2e3440;
+      --bg2: #3b4252;
+      --bg3: #434c5e;
+      --bg4: #4c566a;
+      --fg: #eceff4;
+      --fg-dim: #d8dee9;
+      --muted: #9aa3b5;
+      --accent: #88c0d0;
+      --accent-3: #5e81ac;
+      --red: #bf616a;
+      --yellow: #ebcb8b;
+      --green: #a3be8c;
+      --sep: rgba(236, 239, 244, 0.09);
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+    body {
+      background: var(--bg0);
+      color: var(--fg);
+      font-family: var(--font-ui);
+      font-size: 17px;
+      line-height: 1.35;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+      overflow: hidden;
+    }
+    button, select, input { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .hidden { display: none !important; }
+
+    /* ---- Home: the app list ---------------------------------------------------------------- */
+    #home {
+      position: fixed;
+      inset: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: calc(var(--sat) + 6px) calc(var(--sar) + 16px) calc(var(--sab) + 28px) calc(var(--sal) + 16px);
+      background:
+        radial-gradient(ellipse 90% 40% at 10% 0%, rgba(136, 192, 208, 0.13), transparent 70%),
+        var(--bg0);
+    }
+    .home-inner { max-width: 640px; margin: 0 auto; }
+    .home-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 22px;
+      background: var(--bg1);
+      font-size: 15px;
+      max-width: 60%;
+    }
+    .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+    .pill .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot.online { background: var(--green); }
+    .dot.behind, .dot.connecting { background: var(--yellow); }
+    .dot.offline { background: var(--red); }
+    .account-pill { color: var(--accent); font-weight: 600; }
+
+    .large-title { font-size: 34px; font-weight: 700; letter-spacing: 0.005em; line-height: 1.15; margin-top: 10px; }
+    .home-sub { color: var(--muted); font-size: 15px; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+    .exec-pill {
+      display: inline-block;
+      background: var(--yellow);
+      color: #111;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      vertical-align: middle;
+    }
+
+    .section-head {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 26px 16px 8px;
+    }
+
+    /* Open apps: a row of chips, newest first */
+    .open-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .open-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      border-radius: 22px;
+      background: var(--bg2);
+      font-size: 15px;
+      overflow: hidden;
+    }
+    .chip-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 14px; }
+    .chip-close { width: 40px; min-height: 44px; color: var(--muted); font-size: 18px; }
+
+    /* Grouped list, after iOS's inset grouped tables */
+    .group { background: var(--bg1); border-radius: 12px; overflow: hidden; }
+    .row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 64px;
+      padding: 9px 12px 9px 12px;
+      text-align: left;
+    }
+    .row + .row::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 68px;
+      right: 0;
+      border-top: 1px solid var(--sep);
+    }
+    .row:active { background: var(--bg2); }
+    .row-icon {
+      flex: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background: #0c1424;
+    }
+    /* The desktop icons are 32-unit SVGs with a 2-unit margin: scaled up so they fill the tile */
+    .row-icon svg { width: 100%; height: 100%; transform: scale(1.14); }
+    .row-text { flex: 1; min-width: 0; }
+    .row-title { font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .row-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .row-tag { font-size: 12px; font-weight: 600; color: var(--green); }
+    .row-chev { flex: none; color: var(--bg4); font-size: 22px; line-height: 1; }
+
+    .home-foot { margin: 28px 16px 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .home-foot p + p { margin-top: 10px; }
+
+    /* ---- App view: one app full screen under a nav bar ------------------------------------- */
+    #app-view {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg0);
+      transform: translateX(100%);
+      visibility: hidden;
+      transition: transform 0.3s var(--ease), visibility 0s linear 0.3s;
+    }
+    #app-view.shown { transform: none; visibility: visible; transition: transform 0.3s var(--ease); }
+    .nav-bar {
+      flex: none;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      min-height: calc(44px + var(--sat));
+      padding: var(--sat) calc(var(--sar) + 4px) 0 calc(var(--sal) + 4px);
+      background: rgba(46, 52, 64, 0.94);
+      border-bottom: 1px solid var(--sep);
+    }
+    .nav-back {
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 44px;
+      padding: 0 10px 0 6px;
+      color: var(--accent);
+      font-size: 17px;
+    }
+    .nav-back .chev { font-size: 28px; line-height: 1; margin-top: -3px; }
+    .nav-title {
+      font-size: 17px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 52vw;
+      text-align: center;
+    }
+    .nav-more {
+      justify-self: end;
+      width: 44px;
+      height: 44px;
+      color: var(--accent);
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+    #frames {
+      position: relative;
+      flex: 1;
+      margin-bottom: var(--sab);
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    /* width: 1px + min-width: 100% stops iOS widening a frame to fit content wider than the screen */
+    #frames iframe {
+      position: absolute;
+      inset: 0;
+      width: 1px;
+      min-width: 100%;
+      height: 100%;
+      border: 0;
+      background: var(--bg0);
+      visibility: hidden;
+    }
+    #frames iframe.front { visibility: visible; }
+
+    /* ---- Sheets ------------------------------------------------------------------------------ */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .backdrop.shown { opacity: 1; pointer-events: auto; }
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      max-width: 640px;
+      margin: 0 auto;
+      max-height: calc(100% - var(--sat) - 10px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--bg1);
+      border-radius: 14px 14px 0 0;
+      padding: 8px calc(var(--sar) + 18px) calc(var(--sab) + 18px) calc(var(--sal) + 18px);
+      transform: translateY(105%);
+      visibility: hidden;
+      transition: transform 0.3s var(--ease), visibility 0s linear 0.3s;
+    }
+    .sheet.shown { transform: none; visibility: visible; transition: transform 0.3s var(--ease); }
+    /* Login fills the screen from the top, so its fields stay above the keyboard */
+    .sheet.tall { top: calc(var(--sat) + 10px); }
+    .grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--bg4); margin: 0 auto 12px; }
+    .sheet h2 { font-size: 22px; font-weight: 700; }
+    .sheet .lead { color: var(--muted); font-size: 15px; margin-top: 4px; }
+    .sheet-logo { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
+    .sheet-logo svg { width: 52px; height: 52px; flex: none; }
+
+    .field { display: block; margin-top: 16px; }
+    .field-label { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px 4px; }
+    .field input, .field select {
+      width: 100%;
+      min-height: 50px;
+      padding: 0 14px;
+      font-size: 17px;
+      border-radius: 11px;
+      border: 1px solid var(--bg3);
+      background: var(--bg0);
+    }
+    .field input::placeholder { color: var(--bg4); }
+    .field-hint { font-size: 13px; color: var(--muted); margin: 6px 0 0 4px; }
+    .error { min-height: 20px; margin-top: 12px; font-size: 15px; color: var(--yellow); }
+
+    .btn-col { display: grid; gap: 10px; margin-top: 14px; }
+    .btn {
+      min-height: 50px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 600;
+      width: 100%;
+      background: var(--bg2);
+    }
+    .btn:active { filter: brightness(1.15); }
+    .btn:disabled { opacity: 0.55; }
+    .btn-primary { background: var(--accent); color: #11151c; }
+    .btn-danger { color: var(--red); }
+
+    /* Status sheet: label/value rows inside groups */
+    .info { background: var(--bg0); border-radius: 12px; overflow: hidden; margin-top: 8px; }
+    .info-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 14px; font-size: 15px; }
+    .info-row + .info-row { border-top: 1px solid var(--sep); }
+    .info-row .k { color: var(--muted); flex: none; }
+    .info-row .v { text-align: right; overflow-wrap: anywhere; }
+    .note { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 10px; }
+    .warn { color: var(--yellow); }
+
+    /* Action sheet (the nav bar's ... menu) */
+    .actions { background: var(--bg2); border-radius: 14px; overflow: hidden; }
+    .actions-title { padding: 12px 16px; text-align: center; font-size: 13px; color: var(--muted); }
+    .action { display: block; width: 100%; min-height: 56px; font-size: 19px; color: var(--accent); border-top: 1px solid var(--sep); }
+    .action.danger { color: var(--red); }
+    .action-cancel { margin-top: 8px; background: var(--bg2); border-radius: 14px; font-weight: 600; border-top: 0; }
+
+    /* ---- Notifications: a banner from the top ----------------------------------------------- */
+    .toast {
+      position: fixed;
+      z-index: 80;
+      top: calc(var(--sat) + 8px);
+      left: calc(var(--sal) + 10px);
+      right: calc(var(--sar) + 10px);
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(59, 66, 82, 0.97);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      text-align: left;
+      transform: translateY(calc(-100% - var(--sat) - 20px));
+      transition: transform 0.3s var(--ease);
+    }
+    .toast.shown { transform: none; }
+    .toast-title { display: block; font-weight: 600; font-size: 15px; }
+    .toast-msg { display: block; font-size: 15px; color: var(--fg-dim); margin-top: 2px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      #app-view, #app-view.shown, .sheet, .sheet.shown, .toast, .backdrop { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Home: the apps this account can use, grouped as in the desktop's app menu -->
+  <main id="home">
+    <div class="home-inner">
+      <div class="home-top">
+        <button type="button" class="pill" id="btn-node" aria-label="Node status">
+          <span class="dot" id="node-dot"></span><span class="label" id="node-label">Connecting</span>
+        </button>
+        <button type="button" class="pill account-pill" id="btn-account"><span class="label" id="account-label">Log in</span></button>
+      </div>
+      <h1 class="large-title">DaoStreet</h1>
+      <p class="home-sub"><span id="home-sub">Workstation</span><span id="home-exec" class="exec-pill hidden">EXEC</span></p>
+
+      <section id="open-section" class="hidden" aria-label="Open apps">
+        <h2 class="section-head">Open</h2>
+        <div class="open-strip" id="open-strip"></div>
+      </section>
+
+      <div id="app-groups"></div>
+
+      <footer class="home-foot">
+        <p>Nothing is signed here. Apps build BeetVault requests: <b>Copy JSON</b> or <b>Download JSON</b>
+          and sign it in BeetVault on your computer. <b>Sign in Beet</b> works where a wallet on this
+          device opens <code>rawbeetvault://</code> links.</p>
+        <p><a href="index.html">Desktop version</a> · <span id="foot-version"></span></p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- One app at a time, full screen; other open apps stay loaded behind it -->
+  <section id="app-view" aria-hidden="true">
+    <nav class="nav-bar">
+      <button type="button" class="nav-back" id="btn-back"><span class="chev" aria-hidden="true">‹</span><span>Apps</span></button>
+      <div class="nav-title" id="nav-title"></div>
+      <button type="button" class="nav-more" id="btn-more" aria-label="App options">•••</button>
+    </nav>
+    <div id="frames"></div>
+  </section>
+
+  <div id="backdrop" class="backdrop"></div>
+
+  <!-- Login -->
+  <div id="sheet-login" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <div class="grabber"></div>
+    <div class="sheet-logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="#2e3440" stroke="#88c0d0" stroke-width="1.6"/><path d="M10 20l6-9 6 9z" fill="none" stroke="#eceff4" stroke-width="1.4" stroke-linejoin="round"/><circle cx="16" cy="11" r="2.4" fill="#88c0d0"/><circle cx="10" cy="20" r="2.4" fill="#a3be8c"/><circle cx="22" cy="20" r="2.4" fill="#ebcb8b"/></svg>
+      <div>
+        <h2 id="login-title">DaoStreet Workstation</h2>
+        <p class="lead">Log in with your BitShares account name, or continue as a guest.</p>
+      </div>
+    </div>
+    <form id="login-form" autocomplete="on">
+      <label class="field">
+        <span class="field-label">Account name</span>
+        <input id="login-name" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="your-account">
+      </label>
+      <label class="field hidden" id="login-pass-field">
+        <span class="field-label">Password</span>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="Only for Executive access">
+        <span class="field-hint">Leave blank for the public tools.</span>
+      </label>
+      <div class="error" id="login-error" role="alert"></div>
+      <div class="btn-col">
+        <button type="submit" class="btn btn-primary" id="btn-login-submit">Log In</button>
+        <button type="button" class="btn" id="btn-guest">Continue as Guest</button>
+      </div>
+      <p class="note">The name is looked up on chain and shared with the apps; nothing is signed, so it doesn't prove you own it.</p>
+    </form>
+  </div>
+
+  <!-- Account, node and wallet settings -->
+  <div id="sheet-status" class="sheet" role="dialog" aria-modal="true" aria-labelledby="status-title">
+    <div class="grabber"></div>
+    <h2 id="status-title">Account &amp; Node</h2>
+    <div class="info" id="status-account"></div>
+    <div class="btn-col" id="status-account-btns"></div>
+
+    <h3 class="section-head" style="margin-left:4px">BitShares node</h3>
+    <div class="info" id="status-node"></div>
+    <div class="btn-col"><button type="button" class="btn" id="btn-reconnect">Reconnect</button></div>
+
+    <h3 class="section-head" style="margin-left:4px">Wallet links</h3>
+    <label class="field" style="margin-top:0">
+      <select id="wallet-scheme" aria-label="Wallet for Sign in Beet links">
+        <option value="rawbeetvault">BeetVault (rawbeetvault://)</option>
+        <option value="rawbeeteos">BeetEOS (rawbeeteos://)</option>
+        <option value="rawbeet">Beet Classic (rawbeet://)</option>
+      </select>
+    </label>
+    <p class="note">Sign in Beet opens a link for this wallet. Until it runs on this phone, use Copy JSON or
+      Download JSON and sign in BeetVault on your computer, picking the same account there.</p>
+    <div class="btn-col"><button type="button" class="btn" id="btn-status-done">Done</button></div>
+  </div>
+
+  <!-- The nav bar's ... menu -->
+  <div id="sheet-more" class="sheet" role="dialog" aria-modal="true" aria-labelledby="more-title" style="background:transparent">
+    <div class="actions">
+      <div class="actions-title" id="more-title"></div>
+      <button type="button" class="action" data-act="reload">Reload</button>
+      <button type="button" class="action" data-act="popout">Open in New Tab</button>
+      <button type="button" class="action danger" data-act="close">Close App</button>
+    </div>
+    <button type="button" class="action action-cancel" data-act="cancel">Cancel</button>
+  </div>
+
+  <button type="button" id="toast" class="toast" aria-live="polite">
+    <span class="toast-title" id="toast-title"></span>
+    <span class="toast-msg" id="toast-msg"></span>
+  </button>
+
+  <script src="shared/b95-bridge.js"></script>
+  <script src="shared/apps.js"></script>
+  <script>
+    'use strict';
+    // DaoStreet Workstation for phones: the desktop's apps (shared/apps.js), login, Executive tier,
+    // node connection and app bridge, laid out for a touch screen. The app list opens one app at a
+    // time full screen; up to MAX_OPEN stay loaded behind it.
+    //
+    // The tier, node and login code mirrors index.html's: a fix to one belongs in the other.
+
+    const MAX_OPEN = 4;                      // loaded app frames; opening another closes the one used longest ago
+    const FRONT_KEY = 'b95-mobile-front';    // sessionStorage: the app in front, reopened after iOS reloads the tab
+    const LOGIN_STORAGE_KEY = 'b95-account'; // shared with the desktop
+    const WALLET_KEY = 'b95-wallet-scheme';  // shared with the desktop; a bare string, not JSON
+    const WALLET_SCHEMES = ['rawbeetvault', 'rawbeeteos', 'rawbeet'];
+    const ACCOUNT_ID_RE = /^1\.2\.\d+$/;
+    const ACCOUNT_NAME_RE = /^[a-z][a-z0-9.-]{0,62}$/;
+    // Menu groups, in the desktop's app menu order; 'system' apps live in the status sheet
+    const GROUPS = [['Pools & DEX', 'pools'], ['Credit', 'credit'], ['Flash & Cascade Builders', 'builders'],
+      ['Portfolio', 'portfolio'], ['Games', 'games'], ['Links', 'links']];
+
+    let currentAccount = null;               // { name, id, tokenGate? }; id null while a whitelisted name waits for its lookup
+    const frames = new Map();                // appId -> { app, iframe, ready, used, shown }
+    let front = null;                        // app in front while the app view shows
+    let lastFront = null;                    // app to show again when history goes forward
+
+    const $ = (id) => document.getElementById(id);
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    const hasChainId = (account) => !!(account && ACCOUNT_ID_RE.test(account.id || ''));
+
+    // =========================================================================
+    // Tier (mirrors index.html)
+    // =========================================================================
+    const hasTokenGate = (account) => Boolean(tokenGateOn() && account && account.tokenGate === TOKEN_GATE.passwordSha256);
+
+    function isExecutive() {
+      return Boolean(currentAccount && (isWhitelisted(currentAccount.name) || hasTokenGate(currentAccount)));
+    }
+
+    async function sha256Hex(text) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Liquid balance only: BTS in orders, pools, collateral, credit offers or vesting is not counted
+    async function liquidGateBalance(accountId) {
+      const balances = await rpc('get_account_balances', [accountId, [TOKEN_GATE.assetId]]);
+      const entry = Array.isArray(balances) ? balances.find(b => b.asset_id === TOKEN_GATE.assetId) : null;
+      return BigInt(entry?.amount ?? 0);
+    }
+
+    const formatBts = (raw) => (Number(raw) / 10 ** TOKEN_GATE.precision).toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+    // { ok: true } or { ok: false, reason }
+    async function checkTokenGate(account, password) {
+      if (!tokenGateOn()) return { ok: false, reason: 'Executive access by password is not set up here.' };
+      if (!globalThis.crypto?.subtle) return { ok: false, reason: 'This browser cannot check the password here (it needs https or localhost).' };
+      if (await sha256Hex(password) !== TOKEN_GATE.passwordSha256) return { ok: false, reason: 'Wrong password.' };
+      const raw = await liquidGateBalance(account.id);
+      if (raw < TOKEN_GATE.minBase) {
+        return { ok: false, reason: `Executive access needs 1,000,000 liquid BTS; ${account.name} holds ${formatBts(raw)}. BTS in orders, pools or collateral does not count.` };
+      }
+      return { ok: true };
+    }
+
+    function isSessionUnlocked() {
+      try { return sessionStorage.getItem(UNLOCKED_KEY) === '1' || localStorage.getItem(UNLOCKED_KEY) === '1'; } catch (_) { return false; }
+    }
+
+    function setSessionUnlocked(unlocked) {
+      try {
+        if (unlocked) { sessionStorage.setItem(UNLOCKED_KEY, '1'); localStorage.setItem(UNLOCKED_KEY, '1'); }
+        else { sessionStorage.removeItem(UNLOCKED_KEY); localStorage.removeItem(UNLOCKED_KEY); }
+      } catch (_) { /* storage unavailable: the session lasts until the page closes */ }
+    }
+
+    // server.py's health answer, or null on a plain web host
+    let serverHealth = null;
+    const serverCheck = location.protocol === 'file:'
+      ? Promise.resolve(null)
+      : fetch('api/health', { headers: { 'X-B95': '1' } })
+          .then(r => (r.ok ? r.json() : null))
+          .then(h => (h && h.ok ? h : null))
+          .catch(() => null);
+
+    const appAvailable = (app) => {
+      if (app.server && !serverHealth) return false;
+      if (app.public || SYSTEM_IDS.has(app.id)) return true;
+      return isExecutive();
+    };
+
+    // =========================================================================
+    // BitShares node connection (mirrors index.html), shared with apps
+    // =========================================================================
+    const NODE_URLS = B95.NODE_URLS;
+    const BTS_CHAIN_ID = B95.CHAIN_ID;
+    const NODE_MAX_LAG_MS = 120000;          // a head block older than this passes the node over
+    const node = { ws: null, url: null, status: 'connecting', chainId: null, headBlock: null, headTime: null, behind: false, latencyMs: null, error: null };
+    const rpcPending = new Map();
+    let rpcId = 0;
+    const nodeWaiters = [];
+    let connectingPromise = null;
+    let reconnectTimer = null;
+
+    function scheduleReconnect(ms) {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connectNode(); }, ms);
+    }
+
+    function ensureNodeConnected(timeoutMs = 15000) {
+      if (node.ws && node.ws.readyState === WebSocket.OPEN && node.status === 'online') return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          const idx = nodeWaiters.indexOf(done);
+          if (idx >= 0) nodeWaiters.splice(idx, 1);
+          reject(new Error(node.error || 'BitShares node connection timed out'));
+        }, timeoutMs);
+        function done(err) { clearTimeout(timer); if (err) reject(err); else resolve(); }
+        nodeWaiters.push(done);
+        if (node.status === 'offline' && !connectingPromise) connectNode();
+      });
+    }
+
+    async function rpc(method, params, api = 0) {
+      if (!node.ws || node.ws.readyState !== WebSocket.OPEN || node.status !== 'online') await ensureNodeConnected();
+      return rawCall(method, params, api);
+    }
+
+    function rawCall(method, params, api = 0) {
+      return new Promise((resolve, reject) => {
+        if (!node.ws || node.ws.readyState !== WebSocket.OPEN) return reject(new Error('Not connected to BitShares node'));
+        const id = ++rpcId;
+        rpcPending.set(id, { resolve, reject });
+        node.ws.send(JSON.stringify({ id, method: 'call', params: [api, method, params] }));
+        setTimeout(() => { if (rpcPending.has(id)) { rpcPending.delete(id); reject(new Error('Request timed out')); } }, 12000);
+      });
+    }
+
+    function openSocket(url) {
+      return new Promise((resolve, reject) => {
+        let ws;
+        try { ws = new WebSocket(url); } catch (err) { return reject(err); }
+        const timer = setTimeout(() => { ws.close(); reject(new Error('Timed out')); }, 8000);
+        ws.onopen = () => { clearTimeout(timer); resolve(ws); };
+        ws.onerror = () => { clearTimeout(timer); reject(new Error('Connection failed')); };
+      });
+    }
+
+    function connectNode() {
+      if (connectingPromise) return connectingPromise;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      connectingPromise = (async () => {
+        if (node.ws) { const old = node.ws; node.ws = null; old.close(); }
+        node.status = 'connecting';
+        renderNodeStatus();
+        const errors = [];
+        let sawBehind = false;
+        // A second, lenient pass only when a node was passed over for a stale head block
+        for (const strict of [true, false]) {
+          if (!strict && !sawBehind) break;
+          for (const url of NODE_URLS) {
+            try {
+              const ws = await openSocket(url);
+              ws.onmessage = (msg) => {
+                let data;
+                try { data = JSON.parse(msg.data); } catch (_) { return; }
+                const p = rpcPending.get(data.id);
+                if (!p) return;
+                rpcPending.delete(data.id);
+                if (data.error) p.reject(new Error(data.error.message || 'RPC error'));
+                else p.resolve(data.result);
+              };
+              ws.onclose = () => {
+                if (node.ws !== ws) return;
+                node.ws = null;
+                for (const p of rpcPending.values()) p.reject(new Error('WebSocket connection closed'));
+                rpcPending.clear();
+                node.status = 'offline';
+                node.error = 'Connection closed';
+                renderNodeStatus();
+                scheduleReconnect(3000);
+              };
+              node.ws = ws;
+              node.url = url;
+              node.chainId = await rawCall('get_chain_id', []);
+              if (node.chainId !== BTS_CHAIN_ID) throw new Error('Node is not on BitShares mainnet');
+              await refreshHead(rawCall);
+              const behind = headLagMs() > NODE_MAX_LAG_MS;
+              if (strict && behind) { sawBehind = true; throw new Error(`Head block is ${lagText()} old`); }
+              node.behind = behind;
+              node.status = 'online';
+              node.error = null;
+              renderNodeStatus();
+              nodeWaiters.splice(0).forEach(done => done());
+              resolvePendingAccount();
+              reverifyTokenGate();
+              return;
+            } catch (err) {
+              errors.push(`${url}: ${err.message || 'failed'}`);
+              if (node.ws) { const w = node.ws; node.ws = null; w.close(); }
+            }
+          }
+        }
+        node.status = 'offline';
+        node.url = null;
+        node.error = errors.join('; ');
+        renderNodeStatus();
+        nodeWaiters.splice(0).forEach(done => done(new Error(node.error)));
+        scheduleReconnect(5000);
+      })().finally(() => { connectingPromise = null; });
+      return connectingPromise;
+    }
+
+    async function refreshHead(call = rpc) {
+      const t0 = performance.now();
+      const dgp = await call('get_dynamic_global_properties', []);
+      node.latencyMs = Math.round(performance.now() - t0);
+      node.headBlock = dgp.head_block_number;
+      node.headTime = dgp.time;
+    }
+
+    const headLagMs = () => (node.headTime ? Date.now() - Date.parse(node.headTime + 'Z') : 0);
+    const lagText = () => {
+      const s = Math.round(headLagMs() / 1000);
+      return s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
+    };
+    const BEHIND_NOTE = 'either every node is stale or this phone\'s clock is off; prices may be out of date';
+
+    function renderNodeStatus() {
+      const dot = $('node-dot');
+      const label = $('node-label');
+      const state = node.status === 'online' && node.behind ? 'behind' : node.status;
+      dot.className = `dot ${state}`;
+      label.textContent = {
+        online: `${node.latencyMs} ms`, behind: `${lagText()} behind`, connecting: 'Connecting', offline: 'Offline',
+      }[state];
+      if ($('sheet-status').classList.contains('shown')) renderStatusSheet();
+      broadcastContext();
+    }
+
+    // =========================================================================
+    // Login (mirrors index.html): the viewer's account name, shared with apps.
+    // Looked up on-chain; nothing is signed, so this is not proof of ownership.
+    // =========================================================================
+    function loadStoredAccount() {
+      let saved = null;
+      try { const raw = localStorage.getItem(LOGIN_STORAGE_KEY); if (raw) saved = JSON.parse(raw); } catch (_) {}
+      // Storage is outside this page's control: only a well-formed account name is taken from it
+      if (!saved || typeof saved.name !== 'string' || !ACCOUNT_NAME_RE.test(saved.name)) return;
+      if (ACCOUNT_ID_RE.test(saved.id || '')) {
+        currentAccount = { name: saved.name, id: saved.id };
+        if (hasTokenGate(saved)) currentAccount.tokenGate = saved.tokenGate; // re-checked once the node is up
+      } else if (isWhitelisted(saved.name)) {
+        currentAccount = { name: saved.name.trim().toLowerCase(), id: null };
+      }
+    }
+
+    function saveStoredAccount() {
+      try {
+        if (currentAccount) localStorage.setItem(LOGIN_STORAGE_KEY, JSON.stringify(currentAccount));
+        else localStorage.removeItem(LOGIN_STORAGE_KEY);
+      } catch (_) { /* per-browser convenience only */ }
+    }
+
+    function getWalletScheme() {
+      let scheme = null;
+      try { scheme = localStorage.getItem(WALLET_KEY); } catch (_) {}
+      return WALLET_SCHEMES.includes(scheme) ? scheme : WALLET_SCHEMES[0];
+    }
+
+    function setWalletScheme(scheme) {
+      if (!WALLET_SCHEMES.includes(scheme)) return;
+      try { localStorage.setItem(WALLET_KEY, scheme); } catch (_) {}
+      broadcastContext();
+    }
+
+    function loginError(text) { $('login-error').textContent = text; }
+
+    function unlockAsGuest() {
+      currentAccount = null;
+      saveStoredAccount();
+      setSessionUnlocked(true);
+      closeSheets();
+      syncTier();
+      showNotification('Guest Mode', 'Viewing the public BitShares tools. Log in to build transactions for your account.');
+    }
+
+    async function unlockWithAccount(name, password = '') {
+      const norm = String(name || '').trim().toLowerCase();
+      if (!norm || norm === 'guest') { unlockAsGuest(); return; }
+      if (!ACCOUNT_NAME_RE.test(norm)) { loginError('Not a valid BitShares account name.'); return; }
+      if (isWhitelisted(norm) && node.status !== 'online') {
+        unlockPending(norm, `Welcome back ${norm}. Executive session active; apps get your account once the node confirms it.`);
+        return;
+      }
+      if (node.status !== 'online') { loginError('Connecting to a BitShares node; try again in a moment.'); return; }
+
+      const submit = $('btn-login-submit');
+      submit.disabled = true;
+      loginError('Looking up the account...');
+      try {
+        const acc = await rpc('get_account_by_name', [norm]);
+        if (!acc?.id) { loginError(`No account named "${norm}" on BitShares.`); return; }
+        let tokenGate = null;
+        if (password && !isWhitelisted(norm)) {
+          loginError('Checking password and BTS balance...');
+          const gate = await checkTokenGate(acc, password);
+          if (!gate.ok) { loginError(gate.reason); return; }
+          tokenGate = TOKEN_GATE.passwordSha256;
+        }
+        currentAccount = { name: acc.name, id: acc.id };
+        if (tokenGate) currentAccount.tokenGate = tokenGate;
+        saveStoredAccount();
+        setSessionUnlocked(true);
+        closeSheets();
+        syncTier();
+        const exec = isExecutive();
+        showNotification(exec ? 'Executive Unlocked' : 'Logged In', exec ? `Welcome ${acc.name}.` : `Viewing as ${acc.name} (${acc.id}).`);
+      } catch (e) {
+        if (isWhitelisted(norm)) {
+          unlockPending(norm, `Welcome back ${norm}. The account lookup failed (${e.message}); it is retried, and apps get your account once it succeeds.`);
+        } else {
+          loginError(`Lookup error: ${e.message}`);
+        }
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    function unlockPending(name, message) {
+      currentAccount = { name, id: null };
+      saveStoredAccount();
+      setSessionUnlocked(true);
+      closeSheets();
+      syncTier();
+      showNotification('Executive Mode', message);
+      resolvePendingAccount();
+    }
+
+    let resolvingAccount = null;
+    let resolveRetry = null;
+    function resolvePendingAccount() {
+      if (!currentAccount || hasChainId(currentAccount) || resolvingAccount || node.status !== 'online') return resolvingAccount;
+      const name = currentAccount.name;
+      clearTimeout(resolveRetry);
+      resolvingAccount = (async () => {
+        try {
+          const acc = await rpc('get_account_by_name', [name]);
+          if (!currentAccount || currentAccount.name !== name || hasChainId(currentAccount)) return;
+          if (!acc?.id) {
+            showNotification('Account Not Found', `No account named "${name}" on BitShares. Logged out.`);
+            logout();
+            return;
+          }
+          currentAccount = { name: acc.name, id: acc.id };
+          saveStoredAccount();
+          renderAccount();
+          broadcastContext();
+          showNotification('Account Confirmed', `${acc.name} is ${acc.id}; apps now use it.`);
+        } catch (e) {
+          console.warn(`Account lookup for ${name} failed; retrying`, e);
+          resolveRetry = setTimeout(resolvePendingAccount, 10000);
+        }
+      })().finally(() => { resolvingAccount = null; });
+      return resolvingAccount;
+    }
+
+    // A token-gated session is re-checked when the node comes online and every 15 minutes
+    const TOKEN_GATE_RECHECK_MS = 15 * 60 * 1000;
+    let reverifyingGate = false;
+    async function reverifyTokenGate() {
+      if (reverifyingGate || !hasTokenGate(currentAccount) || !hasChainId(currentAccount) || node.status !== 'online') return;
+      reverifyingGate = true;
+      const account = currentAccount;
+      try {
+        const raw = await liquidGateBalance(account.id);
+        if (currentAccount !== account || raw >= TOKEN_GATE.minBase) return;
+        delete currentAccount.tokenGate;
+        saveStoredAccount();
+        syncTier();
+        showNotification('Executive Ended', `${account.name} now holds ${formatBts(raw)} liquid BTS, under the 1,000,000 needed. Switched to the public tools.`);
+      } catch (e) {
+        console.warn('Token gate balance re-check failed; keeping the session for now', e);
+      } finally {
+        reverifyingGate = false;
+      }
+    }
+
+    function logout() {
+      currentAccount = null;
+      saveStoredAccount();
+      setSessionUnlocked(false);
+      syncTier();
+      openLogin();
+      showNotification('Logged Out', 'Log in or continue as a guest.');
+    }
+
+    // After any change of account or tier: close apps this tier can't use, then redraw
+    function syncTier() {
+      frames.forEach(({ app }, id) => { if (!appAvailable(app)) closeApp(id); });
+      document.title = isExecutive() ? 'DaoStreet Executive Workstation' : DESKTOP_NAME;
+      renderAccount();
+      renderHome();
+      broadcastContext();
+    }
+
+    // =========================================================================
+    // Home
+    // =========================================================================
+    function renderAccount() {
+      const exec = isExecutive();
+      $('home-sub').textContent = exec ? 'Executive Workstation' : 'Workstation';
+      $('home-exec').classList.toggle('hidden', !exec);
+      $('account-label').textContent = currentAccount ? currentAccount.name : (isSessionUnlocked() ? 'Guest' : 'Log in');
+      if ($('sheet-status').classList.contains('shown')) renderStatusSheet();
+    }
+
+    function appRow(app) {
+      const row = el('button', 'row');
+      row.type = 'button';
+      const icon = el('span', 'row-icon');
+      icon.innerHTML = app.icon || ICONS.generic; // static SVG from shared/apps.js
+      const text = el('span', 'row-text');
+      const title = el('span', 'row-title', app.title);
+      if (frames.has(app.id)) title.appendChild(el('span', 'row-tag', 'Open'));
+      text.appendChild(title);
+      const sub = app.url ? 'Opens in a new tab' : (app.status?.[1] || '');
+      if (sub) text.appendChild(el('span', 'row-sub', sub));
+      row.append(icon, text, el('span', 'row-chev', app.url ? '↗' : '›'));
+      row.addEventListener('click', () => openApp(app.id));
+      return row;
+    }
+
+    function renderHome() {
+      const groups = $('app-groups');
+      groups.replaceChildren();
+      const listed = (a) => appAvailable(a) && (a.src || a.url) && a.desktop !== false;
+      const known = new Set(GROUPS.map(([, menu]) => menu));
+      const sections = GROUPS.map(([heading, menu]) => [heading, APPS.filter(a => listed(a) && a.menu === menu)]);
+      sections.push(['More', APPS.filter(a => listed(a) && !known.has(a.menu))]);
+      for (const [heading, apps] of sections) {
+        if (!apps.length) continue;
+        const group = el('div', 'group');
+        apps.forEach(a => group.appendChild(appRow(a)));
+        groups.append(el('h2', 'section-head', heading), group);
+      }
+      renderOpenStrip();
+    }
+
+    function renderOpenStrip() {
+      const strip = $('open-strip');
+      strip.replaceChildren();
+      const open = [...frames.values()].sort((a, b) => b.used - a.used);
+      $('open-section').classList.toggle('hidden', !open.length);
+      for (const { app } of open) {
+        const chip = el('span', 'chip');
+        const openBtn = el('button', 'chip-open');
+        openBtn.type = 'button';
+        openBtn.append(el('span', '', app.emoji || '•'), el('span', '', app.title));
+        openBtn.addEventListener('click', () => openApp(app.id));
+        const close = el('button', 'chip-close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', `Close ${app.title}`);
+        close.addEventListener('click', () => closeApp(app.id));
+        chip.append(openBtn, close);
+        strip.appendChild(chip);
+      }
+    }
+
+    // =========================================================================
+    // Apps: one in front, up to MAX_OPEN loaded
+    // =========================================================================
+    function openApp(id) {
+      const app = APP_BY_ID[id];
+      if (!app || !appAvailable(app)) return;
+      if (app.url) { window.open(app.url, '_blank', 'noopener'); return; }
+      if (app.id === 'node' || app.id === 'about') { openStatus(); return; }
+      if (!app.src) return;
+      if (!frames.has(id)) {
+        if (frames.size >= MAX_OPEN) {
+          const oldest = [...frames.values()].sort((a, b) => a.used - b.used)[0];
+          closeApp(oldest.app.id, { keepView: true });
+          showNotification(`${oldest.app.title} closed`, `Up to ${MAX_OPEN} apps stay open on a phone.`);
+        }
+        const iframe = document.createElement('iframe');
+        iframe.title = app.title;
+        iframe.src = app.src;
+        $('frames').appendChild(iframe);
+        frames.set(id, { app, iframe, ready: false, used: 0, shown: null });
+      }
+      showApp(id);
+    }
+
+    function showApp(id, { fromHistory = false } = {}) {
+      const entry = frames.get(id);
+      if (!entry) { showHome({ fromHistory }); return; }
+      front = lastFront = id;
+      entry.used = Date.now();
+      frames.forEach(e => e.iframe.classList.toggle('front', e === entry));
+      $('nav-title').textContent = entry.app.title;
+      $('app-view').classList.add('shown');
+      $('app-view').setAttribute('aria-hidden', 'false');
+      $('home').setAttribute('aria-hidden', 'true');
+      $('home').inert = true;
+      try { sessionStorage.setItem(FRONT_KEY, id); } catch (_) {}
+      if (!fromHistory) pushAppState();
+      updateShown();
+      renderHome(); // marks the app Open and reorders the open strip
+    }
+
+    function showHome({ fromHistory = false } = {}) {
+      front = null;
+      closeSheets({ keepLogin: true });
+      $('app-view').classList.remove('shown');
+      $('app-view').setAttribute('aria-hidden', 'true');
+      $('home').removeAttribute('aria-hidden');
+      $('home').inert = false;
+      try { sessionStorage.removeItem(FRONT_KEY); } catch (_) {}
+      if (!fromHistory && history.state?.b95m === 'app') history.replaceState(null, '');
+      updateShown();
+      renderHome();
+    }
+
+    function closeApp(id, { keepView = false } = {}) {
+      const entry = frames.get(id);
+      if (!entry) return;
+      entry.iframe.remove();
+      frames.delete(id);
+      if (lastFront === id) lastFront = null;
+      if (front === id && !keepView) showHome();
+      else renderHome();
+    }
+
+    // Apps pause their polling while nobody can see them (B95.visible() in the bridge)
+    function updateShown() {
+      const viewShown = $('app-view').classList.contains('shown');
+      frames.forEach((entry, id) => {
+        const shown = viewShown && id === front;
+        if (entry.ready && entry.shown !== shown) {
+          entry.iframe.contentWindow?.postMessage({ b95: true, type: 'shown', shown }, '*');
+        }
+        entry.shown = entry.ready ? shown : null;
+      });
+    }
+
+    // History: opening an app adds one entry, so iOS's edge swipe and Android's back button return to
+    // the app list instead of leaving the page. An app that adds its own entries (a #tab change) makes
+    // history.back() step through those first, so the Apps button then goes home directly.
+    let pushedLength = 0;
+    function pushAppState() {
+      if (history.state?.b95m === 'app') history.replaceState({ b95m: 'app' }, '');
+      else history.pushState({ b95m: 'app' }, '');
+      pushedLength = history.length;
+    }
+    function goBack() {
+      if (history.state?.b95m === 'app' && history.length === pushedLength) history.back();
+      else showHome();
+    }
+    window.addEventListener('popstate', (e) => {
+      if (e.state?.b95m === 'app' && lastFront && frames.has(lastFront)) showApp(lastFront, { fromHistory: true });
+      else showHome({ fromHistory: true });
+    });
+
+    // =========================================================================
+    // Sheets
+    // =========================================================================
+    function openSheet(id) {
+      ['sheet-login', 'sheet-status', 'sheet-more'].forEach(s => { if (s !== id) $(s).classList.remove('shown'); });
+      $(id).classList.add('shown');
+      $('backdrop').classList.add('shown');
+    }
+
+    // The login sheet stays until the viewer picks Guest or logs in
+    function closeSheets({ keepLogin = false } = {}) {
+      const loginUp = $('sheet-login').classList.contains('shown');
+      const mustStay = loginUp && (keepLogin || !isSessionUnlocked());
+      ['sheet-status', 'sheet-more'].forEach(s => $(s).classList.remove('shown'));
+      if (!mustStay) $('sheet-login').classList.remove('shown');
+      $('backdrop').classList.toggle('shown', mustStay);
+    }
+
+    function openLogin() {
+      loginError('');
+      $('login-name').value = currentAccount ? currentAccount.name : '';
+      $('login-pass').value = '';
+      $('login-pass-field').classList.toggle('hidden', !tokenGateOn());
+      openSheet('sheet-login');
+    }
+
+    function infoRows(container, rows) {
+      container.replaceChildren(...rows.map(([k, v, cls]) => {
+        const row = el('div', 'info-row');
+        const value = el('span', `v ${cls || ''}`);
+        value.append(...(Array.isArray(v) ? v : [v]));
+        row.append(el('span', 'k', k), value);
+        return row;
+      }));
+    }
+
+    function renderStatusSheet() {
+      const exec = isExecutive();
+      const pill = () => (exec ? [' ', el('span', 'exec-pill', 'EXEC')] : []);
+      if (currentAccount) {
+        infoRows($('status-account'), [
+          ['Account', [currentAccount.name, ...pill()]],
+          ['ID', currentAccount.id || 'looking up when the node connects'],
+        ]);
+      } else {
+        infoRows($('status-account'), [['Account', isSessionUnlocked() ? 'Guest' : 'Not logged in']]);
+      }
+      const btns = $('status-account-btns');
+      const btn = (text, cls, onClick) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };
+      btns.replaceChildren(currentAccount
+        ? btn('Log Out', 'btn-danger', () => { closeSheets(); logout(); })
+        : btn('Log In', 'btn-primary', openLogin));
+
+      const rows = [['Status', node.status === 'online' ? (node.behind ? 'Online, behind' : 'Online') : node.status === 'connecting' ? 'Connecting...' : 'Offline',
+        node.status === 'online' && !node.behind ? '' : 'warn']];
+      if (node.status === 'online') {
+        rows.push(['Node', node.url], ['Head block', `${node.headBlock}`], ['Latency', `${node.latencyMs} ms`]);
+        if (node.behind) rows.push(['Note', `Head block is ${lagText()} old: ${BEHIND_NOTE}.`, 'warn']);
+      } else if (node.status === 'offline') {
+        rows.push(['Error', node.error || 'unknown', 'warn']);
+      }
+      infoRows($('status-node'), rows);
+      $('wallet-scheme').value = getWalletScheme();
+    }
+
+    function openStatus() {
+      renderStatusSheet();
+      openSheet('sheet-status');
+    }
+
+    function openMore() {
+      if (!front) return;
+      $('more-title').textContent = frames.get(front).app.windowTitle || frames.get(front).app.title;
+      openSheet('sheet-more');
+    }
+
+    function moreAction(act) {
+      const entry = front && frames.get(front);
+      closeSheets();
+      if (!entry) return;
+      if (act === 'reload') { entry.ready = false; entry.shown = null; entry.iframe.src = entry.app.src; }
+      else if (act === 'popout') window.open(entry.app.src, '_blank', 'noopener');
+      else if (act === 'close') closeApp(entry.app.id);
+    }
+
+    // =========================================================================
+    // Notifications
+    // =========================================================================
+    let toastTimer = null;
+    function showNotification(title, msg) {
+      $('toast-title').textContent = title;
+      $('toast-msg').textContent = msg;
+      $('toast').classList.add('shown');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.remove('shown'), Math.min(12000, 4000 + 40 * msg.length));
+    }
+
+    // =========================================================================
+    // App bridge (mirrors index.html; see shared/b95-bridge.js)
+    // =========================================================================
+    const BRIDGE_RPC_ALLOWED = /^(get_|lookup_|list_)/; // read-only lookups only
+    const BRIDGE_APIS = [0, 'database', 'history'];
+
+    function contextMessage() {
+      return {
+        b95: true,
+        type: 'context',
+        account: hasChainId(currentAccount) ? { name: currentAccount.name, id: currentAccount.id } : null,
+        executive: isExecutive(),
+        node: { status: node.status, url: node.url, headBlock: node.headBlock, latencyMs: node.latencyMs },
+        walletScheme: getWalletScheme(),
+      };
+    }
+
+    function broadcastContext() {
+      const msg = contextMessage();
+      frames.forEach(entry => { if (entry.ready) entry.iframe.contentWindow?.postMessage(msg, '*'); });
+    }
+
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || d.b95 !== true) return;
+      const entry = [...frames.values()].find(f => f.iframe.contentWindow === e.source);
+      if (!entry) return;
+      const reply = (msg) => e.source?.postMessage({ b95: true, ...msg }, '*');
+      switch (d.type) {
+        case 'hello':
+          entry.ready = true;
+          reply(contextMessage());
+          entry.shown = $('app-view').classList.contains('shown') && front === entry.app.id;
+          if (!entry.shown) reply({ type: 'shown', shown: false });
+          break;
+        case 'notify':
+          showNotification(String(d.title || entry.app.title).slice(0, 80), String(d.msg || '').slice(0, 300));
+          break;
+        case 'title':
+          break; // the nav bar keeps the app's short name
+        case 'open':
+          if (APP_BY_ID[d.app]) openApp(d.app);
+          break;
+        case 'login':
+          openLogin();
+          break;
+        case 'deeplink':
+          if (typeof d.url === 'string' && /^(rawbeeteos|rawbeetvault|rawbeet|beet):\/\//i.test(d.url)) B95.followLink(d.url);
+          break;
+        case 'rpc':
+          if (typeof d.method !== 'string' || !BRIDGE_RPC_ALLOWED.test(d.method) || !Array.isArray(d.params)) {
+            reply({ type: 'rpc-result', id: d.id, error: `Method not allowed: ${d.method}` });
+            break;
+          }
+          if (!BRIDGE_APIS.includes(d.api ?? 0)) {
+            reply({ type: 'rpc-result', id: d.id, error: `API not allowed: ${d.api}` });
+            break;
+          }
+          rpc(d.method, d.params, d.api ?? 0)
+            .then(result => reply({ type: 'rpc-result', id: d.id, result }))
+            .catch(err => reply({ type: 'rpc-result', id: d.id, error: err.message }));
+          break;
+      }
+    });
+
+    // =========================================================================
+    // Start-up
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      $('foot-version').textContent = `${DESKTOP_NAME} v${DESKTOP_VERSION}, phone`;
+      $('btn-node').addEventListener('click', openStatus);
+      $('btn-account').addEventListener('click', () => (currentAccount || isSessionUnlocked() ? openStatus() : openLogin()));
+      $('btn-back').addEventListener('click', goBack);
+      $('btn-more').addEventListener('click', openMore);
+      $('backdrop').addEventListener('click', () => closeSheets());
+      $('toast').addEventListener('click', () => $('toast').classList.remove('shown'));
+      $('btn-reconnect').addEventListener('click', () => connectNode());
+      $('btn-status-done').addEventListener('click', () => closeSheets());
+      $('wallet-scheme').addEventListener('change', (e) => setWalletScheme(e.target.value));
+      document.querySelectorAll('#sheet-more [data-act]').forEach(b => b.addEventListener('click', () => moreAction(b.dataset.act)));
+      $('btn-guest').addEventListener('click', unlockAsGuest);
+      $('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pass = $('login-pass');
+        const password = pass.value;
+        pass.value = ''; // never left in the page
+        $('login-name').blur();
+        unlockWithAccount($('login-name').value, password);
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+      loadStoredAccount();
+      syncTier();
+      if (!isSessionUnlocked()) {
+        openLogin();
+      } else {
+        // iOS reloads a tab it evicted from memory: bring back the app that was in front
+        let saved = null;
+        try { saved = sessionStorage.getItem(FRONT_KEY); } catch (_) {}
+        if (saved && APP_BY_ID[saved] && appAvailable(APP_BY_ID[saved])) openApp(saved);
+        else if (history.state?.b95m === 'app') history.replaceState(null, '');
+      }
+      setInterval(reverifyTokenGate, TOKEN_GATE_RECHECK_MS);
+      serverCheck.then(h => { if (h) { serverHealth = h; renderHome(); } });
+
+      connectNode();
+      setInterval(async () => {
+        if (document.hidden) return;
+        if (node.status === 'offline') { connectNode(); return; }
+        if (node.status !== 'online') return;
+        try {
+          await refreshHead();
+          if (!node.behind && headLagMs() > NODE_MAX_LAG_MS) { connectNode(); return; }
+          renderNodeStatus();
+        } catch (_) { /* onclose handles drops */ }
+      }, 20000);
+      // Phones drop sockets while the browser is in the background: check again on return
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        if (!node.ws || node.ws.readyState !== WebSocket.OPEN) connectNode();
+        else refreshHead().then(renderNodeStatus).catch(() => connectNode());
+      });
+    });
+  </script>
+</body>
+</html>

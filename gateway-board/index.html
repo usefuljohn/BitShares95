@@ -841,7 +841,13 @@
       header { position: static; }
       .header-account { flex: 1 1 100%; flex-wrap: wrap; }
     }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .unit-toggle-label, .node-id, .node-stat-label, .leg-item-title, .leg-reserves, .chip, .log-box, .tab-meta { font-size: 11px; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
   <!-- Header: brand, quote unit, node, refresh; then the board tabs and the shared account -->
@@ -1488,6 +1494,7 @@
         if (BeetVault.launchDeeplink(activeBundle.request)) {
           blog(`Sent ${LEGS.length}-op swap request to Beet (${BeetVault.getWalletScheme()}://) for ${acct}.`, 'success');
           if (window.B95) B95.notify('Beet Deeplink', `Opened ${LEGS.length}-op swap in Beet for ${acct}.`);
+          reloadAfterSend(activeBundle.account);
         }
       });
 
@@ -1496,6 +1503,7 @@
         const fn = `${CFG.filePrefix}-${currentMode}-${Date.now()}.json`;
         if (!BeetVault.downloadRequest(activeBundle.request, fn)) return;
         blog(`Transaction bundle saved as ${fn}`, 'success');
+        reloadAfterSend(activeBundle.account);
       });
 
       q('btnCopyJson').addEventListener('click', async () => {
@@ -1507,6 +1515,7 @@
           btn.textContent = '✓ Copied!';
           setTimeout(() => { btn.textContent = orig; }, 2000);
           blog('Transaction JSON copied to clipboard.', 'success');
+          reloadAfterSend(activeBundle.account);
         } catch {
           blog('Failed copying to clipboard; copy from JSON preview.', 'warning');
         }
@@ -1655,6 +1664,17 @@
     }
 
     $('btnRefresh').addEventListener('click', () => loadPoolData());
+
+    // A sent swap moves the reserves every board's minimums were built from: once it confirms (the
+    // account's balances change), or after BeetVault's timeout, reload the pools and rebuild every board
+    function reloadAfterSend(account) {
+      if (!account || !account.id) return;
+      log('Sent to the wallet: pools reload once the transaction confirms, so the next swap uses the new reserves.', 'info');
+      BeetVault.watchAfterSend({
+        read: () => B95.rpc('get_account_balances', [account.id, []], { api: 0 }).then(BeetVault.balancesKey),
+        onSettled: () => loadPoolData()
+      });
+    }
 
     // ── 7. Account (shared by every board) ────────────────────────
     let accountSeq = 0; // the latest account wins: a desktop login overrides a lookup still in flight

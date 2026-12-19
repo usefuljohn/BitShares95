@@ -235,8 +235,10 @@
       border-bottom: 1px solid var(--border);
       padding: 9px 18px;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 6px 18px;
       font-size: 14px;
       font-weight: 600;
       font-family: var(--font-mono);
@@ -254,10 +256,20 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    .summary-value {
+    /* The market picker: the active pair itself, in cyan, with a caret to show it opens */
+    .market-summary-bar select.market-select {
+      width: auto;
+      min-width: 200px;
+      padding: 4px 30px 4px 10px;
       color: var(--cyan);
       font-weight: 700;
+      border-color: rgba(0, 229, 255, 0.45);
+      cursor: pointer;
+      appearance: none;
+      background: #050505 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%2300e5ff'/%3E%3C/svg%3E") no-repeat right 10px center;
     }
+    .market-summary-bar select.market-select:hover { border-color: var(--cyan); }
+    .market-select option { background: #050505; color: var(--text); }
 
     /* Right Panel: Settings & Order Entry */
     .right-panel {
@@ -366,6 +378,17 @@
       border-color: var(--border);
     }
     .btn-muted:hover { color: var(--text); border-color: #333; }
+    .btn:disabled { opacity: 0.35; cursor: default; }
+    .btn:disabled:hover { color: var(--muted); border-color: var(--border); }
+    .btn:disabled:active { transform: none; }
+
+    /* Order card's top row: Cancel All and Clear, each a word with a small line under it */
+    .quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quick-btn { flex-direction: column; gap: 1px; padding: 6px; }
+    .quick-btn small { font-size: 10px; font-weight: 400; letter-spacing: 0.05em; opacity: 0.8; }
+    /* Clear stands out once there is something to clear */
+    .quick-btn.btn-muted:not(:disabled) { color: var(--text); border-color: #4a4a4a; background: rgba(224, 242, 254, 0.04); }
+    .quick-btn.btn-muted:not(:disabled):hover { border-color: var(--text); background: rgba(224, 242, 254, 0.1); }
 
     /* JSON Viewer Panel */
     .json-box {
@@ -497,6 +520,69 @@
     .ladder-preview .warn { color: var(--amber); }
     .ladder-preview.buy td.lp-price { color: var(--green); }
     .ladder-preview.sell td.lp-price { color: var(--red); }
+    /* A rung at or past the best price on the other side: it fills at once instead of resting */
+    .ladder-preview tr.lp-cross td, .ladder-preview tr.lp-cross td.lp-price { color: var(--amber); background: rgba(255, 179, 0, 0.08); }
+    .ladder-preview .lp-adj { color: var(--muted); }
+    .ladder-preview .lp-note .mini-btn { margin-left: 6px; color: var(--amber); border-color: var(--amber); }
+
+    /* Ladder price entry: which price a book click fills, quick fills, and one-unit nudges */
+    .ladder-target { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+    .price-field { display: flex; gap: 2px; }
+    .price-field input { flex: 1; min-width: 0; }
+    .price-field .nudge {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      width: 24px;
+      cursor: pointer;
+    }
+    .price-field .nudge:hover { color: var(--text); border-color: #333; }
+    /* Which book fills each ladder price, and a brief flash on the price a click just filled */
+    .ladder-src { text-transform: none; letter-spacing: 0; }
+    .ladder-src.bid { color: var(--green); }
+    .ladder-src.ask { color: var(--red); }
+    @keyframes just-filled { from { border-color: var(--cyan); box-shadow: 0 0 8px rgba(0, 229, 255, 0.5); } }
+    .form-group.just-filled input { animation: just-filled 0.8s ease-out; }
+    /* Edge: a turning four-colour frame (blue, red, yellow, green); the price box it will set wears
+       the same frame while the pointer is on it */
+    :root {
+      --edge-blue: #3186ff;
+      --edge-red: #ff4641;
+      --edge-yellow: #ffd314;
+      --edge-green: #0ebc5f;
+      --edge-ring: conic-gradient(from var(--edge-turn), var(--edge-blue), var(--edge-red), var(--edge-yellow), var(--edge-green), var(--edge-blue));
+    }
+    @property --edge-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+    @keyframes edge-turn { to { --edge-turn: 360deg; } }
+    .mini-btn.edge-btn {
+      border: 2px solid transparent;
+      background: linear-gradient(var(--card-bg), var(--card-bg)) padding-box, var(--edge-ring) border-box;
+      color: var(--text);
+      animation: edge-turn 8s linear infinite;
+    }
+    .mini-btn.edge-btn:hover, .mini-btn.edge-btn:focus-visible {
+      border-color: transparent;
+      background: linear-gradient(#11161f, #11161f) padding-box, var(--edge-ring) border-box;
+      box-shadow: -2px 0 8px rgba(49, 134, 255, 0.35), 2px 0 8px rgba(14, 188, 95, 0.3), 0 -2px 8px rgba(255, 70, 65, 0.25), 0 2px 8px rgba(255, 211, 20, 0.25);
+      outline: none;
+    }
+    .form-group.edge-target label {
+      background: linear-gradient(90deg, var(--edge-blue), var(--edge-red), var(--edge-yellow), var(--edge-green));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .form-group.edge-target input {
+      border-color: transparent;
+      background: linear-gradient(#050505, #050505) padding-box, var(--edge-ring) border-box;
+      animation: edge-turn 3s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mini-btn.edge-btn, .form-group.edge-target input { animation: none; }
+    }
 
     /* Pair & account card, folded to a one-line summary once an account is known */
     details.card > summary {
@@ -520,6 +606,7 @@
       header { padding: 8px 18px; flex-direction: row; justify-content: center; gap: 18px; white-space: nowrap; }
       .sub-title { font-size: 14px; }
       .header-status { font-size: 13px; }
+      .market-summary-bar { padding: 6px 18px; row-gap: 4px; }
     }
 
     footer {
@@ -532,14 +619,40 @@
       font-size: 13px;
       color: var(--muted);
     }
+
+    /* Phones: one column. The banner scales to the screen width (66 characters at 0.6em each),
+       the summary bar wraps, and bids sit above asks with a capped height so order entry is a
+       short scroll below them. */
+    @media (max-width: 640px) {
+      header { padding: 10px 12px 8px; }
+      .ascii-title { font-size: calc((100vw - 24px) / 40); }
+      .sub-title { font-size: 14px; }
+      .header-status { flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; }
+      /* Summary as label | value rows, so a label never ends one line with its value on the next */
+      .market-summary-bar { flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 12px; }
+      .summary-item { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; }
+      .summary-item > .summary-label { margin-left: 0 !important; }
+      .main-layout { grid-template-columns: minmax(0, 1fr); }
+      .left-panel { border-right: none; }
+      .orderbook-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+      .book-col:first-child { border-right: none; border-bottom: 1px solid var(--border); }
+      .table-wrap { max-height: 240px; }
+      .right-panel { overflow-y: visible; padding: 10px; }
+      footer { flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; }
+    }
+    /* Touch screens: the order form's price and amount labels (inline 10px) come up to 11px */
+    @media (pointer: coarse) {
+      [style*="font-size:10px"] { font-size: 11px !important; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
 
   <!-- ── Header ─────────────────────────────────────────────────────────── -->
   <header>
     <div class="sub-title">Minimalist BitShares Order Book UI 1.1.0</div>
-    <pre class="ascii-title">  ███╗   ███╗██╗ ██████╗██████╗  ██████╗ ██████╗ ███████╗██╗  ██╗
+    <pre class="ascii-title" role="img" aria-label="microDEX">  ███╗   ███╗██╗ ██████╗██████╗  ██████╗ ██████╗ ███████╗██╗  ██╗
   ████╗ ████║██║██╔════╝██╔══██╗██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝
   ██╔████╔██║██║██║     ██████╔╝██║   ██║██║  ██║█████╗   ╚███╔╝ 
   ██║╚██╔╝██║██║██║     ██╔══██╗██║   ██║██║  ██║██╔══╝   ██╔██╗ 
@@ -614,8 +727,17 @@
   <!-- ── Promoted Market & Spread Summary Bar ────────────────────────────── -->
   <div class="market-summary-bar">
     <div class="summary-item">
-      <span class="summary-label">ACTIVE MARKET:</span>
-      <span class="summary-value" id="market-pair-display">BTS / XBTSX.USDT</span>
+      <label class="summary-label" for="select-preset">ACTIVE MARKET:</label>
+      <select id="select-preset" class="market-select" onchange="onPresetChange(this.value)" autocomplete="off" title="Pick a market: the order book switches to it">
+        <option value="BTS_IOB.XLM">BTS / IOB.XLM</option>
+        <option value="BTS_BTWTY.BTC">BTS / BTWTY.BTC</option>
+        <option value="BTS_TWENTIX">BTS / TWENTIX</option>
+        <option value="BTS_IOB.XRP">BTS / IOB.XRP</option>
+        <option value="BTWTY.EOS_BTWTY.BTC">BTWTY.EOS / BTWTY.BTC</option>
+        <!-- Shows a typed pair while it is the active market -->
+        <option value="active-custom" id="opt-active-custom" hidden></option>
+        <option value="custom">Custom Pair...</option>
+      </select>
     </div>
     <div class="summary-item" id="spread-display">
       <span class="summary-label">TOP BID:</span> <span style="color:var(--green)">--</span>
@@ -677,6 +799,12 @@
       <div class="card">
         <div class="card-title">Limit Order Entry (.json First)</div>
 
+        <!-- Up top for repeat orders: cancel what is on the book, or empty the transaction and start again -->
+        <div class="quick-row">
+          <button class="btn btn-amber quick-btn" id="btn-cancel-all" onclick="addCancelAll()" title="Adds a cancel for every open order this account has in the active market. Cancels go first in the transaction, so their funds are free for new orders added after.">Cancel All<small>orders in market</small></button>
+          <button class="btn btn-muted quick-btn" id="btn-clear-tx" onclick="clearBundle()" disabled title="Removes every operation from the transaction below. Nothing on chain changes.">Clear<small>transaction</small></button>
+        </div>
+
         <div class="seg" role="group" aria-label="Order entry mode">
           <button type="button" class="seg-btn" id="mode-btn-single" aria-pressed="true" onclick="setOrderMode('single')">Single</button>
           <button type="button" class="seg-btn" id="mode-btn-ladder" aria-pressed="false" onclick="setOrderMode('ladder')">Ladder</button>
@@ -718,14 +846,27 @@
             <button type="button" class="seg-btn buy" id="ladder-side-buy" aria-pressed="true" onclick="setLadderSide('buy')">Buy</button>
             <button type="button" class="seg-btn sell" id="ladder-side-sell" aria-pressed="false" onclick="setLadderSide('sell')">Sell</button>
           </div>
+          <div class="ladder-target">
+            <button type="button" class="mini-btn" id="btn-best-bid" onclick="fillLadderFromTop('bid')" title="The best bid, into Low">Best bid</button>
+            <button type="button" class="mini-btn" id="btn-best-ask" onclick="fillLadderFromTop('ask')" title="The best ask, into High">Best ask</button>
+            <button type="button" class="mini-btn edge-btn" id="btn-ladder-edge" onclick="setLadderEdge()" onmouseenter="showEdgeTarget(true)" onmouseleave="showEdgeTarget(false)" onfocus="showEdgeTarget(true)" onblur="showEdgeTarget(false)" title="Sets High one price step above the best bid, for the size of each order: first in line among the bids">Edge: just above bid</button>
+          </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-            <div class="form-group">
-              <label for="ladder-low">Low Price</label>
-              <input type="number" id="ladder-low" placeholder="0.00000000" step="any" oninput="renderLadderPreview()">
+            <div class="form-group" id="ladder-low-group" style="grid-column: 1 / -1;">
+              <label for="ladder-low">Low Price <span class="ladder-src bid" id="ladder-low-src">· click a bid</span></label>
+              <div class="price-field">
+                <input type="number" id="ladder-low" placeholder="0.00000000" step="any" oninput="renderLadderPreview()">
+                <button type="button" class="nudge" onclick="nudgeLadder('low', -1)" title="One unit of the last decimal lower (or the ↓ key)">−</button>
+                <button type="button" class="nudge" onclick="nudgeLadder('low', 1)" title="One unit of the last decimal higher (or the ↑ key)">+</button>
+              </div>
             </div>
-            <div class="form-group">
-              <label for="ladder-high">High Price</label>
-              <input type="number" id="ladder-high" placeholder="0.00000000" step="any" oninput="renderLadderPreview()">
+            <div class="form-group" id="ladder-high-group" style="grid-column: 1 / -1;">
+              <label for="ladder-high">High Price <span class="ladder-src ask" id="ladder-high-src">· click an ask</span></label>
+              <div class="price-field">
+                <input type="number" id="ladder-high" placeholder="0.00000000" step="any" oninput="renderLadderPreview()">
+                <button type="button" class="nudge" onclick="nudgeLadder('high', -1)" title="One unit of the last decimal lower (or the ↓ key)">−</button>
+                <button type="button" class="nudge" onclick="nudgeLadder('high', 1)" title="One unit of the last decimal higher (or the ↑ key)">+</button>
+              </div>
             </div>
             <div class="form-group">
               <label for="ladder-steps">Steps</label>
@@ -736,12 +877,11 @@
               <input type="number" id="ladder-total" placeholder="0.00000" step="any" oninput="renderLadderPreview()">
             </div>
           </div>
-          <div class="hint">Click a book row for Low, Shift-click for High. The total is split evenly.</div>
+          <div class="hint">Shift-click a row to fill the other price. −/+ and ↑/↓ move a price one unit of its last decimal.</div>
           <button class="btn btn-green" id="btn-add-ladder" onclick="addLadder()">ADD LADDER</button>
           <div class="ladder-preview" id="ladder-preview"></div>
         </div>
 
-        <button class="btn btn-amber" onclick="addCancelAll()" title="Adds a cancel for every open order this account has in the pair set under Pair & Account">CANCEL ALL IN MARKET</button>
       </div>
 
       <!-- Trading Pair Settings Card: folds to a summary line once an account is known -->
@@ -750,18 +890,6 @@
           <span class="card-title">Pair & Account</span>
           <span class="pair-summary"><span id="pair-summary-text"></span><span class="edit">Edit</span></span>
         </summary>
-
-        <div class="form-group">
-          <label>Market Presets</label>
-          <select id="select-preset" onchange="onPresetChange(this.value)">
-            <option value="BTS_XBTSX.USDT">BTS / XBTSX.USDT</option>
-            <option value="BTS_XBTSX.USDC">BTS / XBTSX.USDC</option>
-            <option value="BTS_TWENTIX">BTS / TWENTIX</option>
-            <option value="BTS_IOB.XRP">BTS / IOB.XRP</option>
-            <option value="XBTSX.LTC_BTWTY.BTC">XBTSX.LTC / BTWTY.BTC</option>
-            <option value="custom">Custom Pair...</option>
-          </select>
-        </div>
 
         <div class="form-group">
           <label>Account Name</label>
@@ -775,11 +903,12 @@
           </div>
           <div class="form-group">
             <label>Currency (Quote)</label>
-            <input type="text" id="input-currency" value="XBTSX.USDT">
+            <input type="text" id="input-currency" value="IOB.XLM">
           </div>
         </div>
+        <div class="hint">For a pair not in the Active Market list, type both assets and press Enter.</div>
 
-        <button class="btn btn-amber" onclick="connectAndPoll()">Connect & Poll Pair</button>
+        <button class="btn btn-amber" onclick="connectAndPoll()" title="Load the pair typed above, or refresh the active one">Load Pair</button>
       </details>
 
       <!-- Transaction Card: the operations added above, signed as one transaction -->
@@ -816,23 +945,66 @@
   <script src="orders.js"></script>
   <!-- ── Inline JavaScript Backbone ─────────────────────────────────────── -->
   <script>
-    let activeCache = { asset: 'BTS', currency: 'XBTSX.USDT', account: '' };
+    let activeCache = { asset: 'BTS', currency: 'IOB.XLM', account: '' };
     let currentBook = { asks: [], bids: [] };
     let lastJsonEnvelope = null;
 
     const PRESETS = {
-      'BTS_XBTSX.USDT': { asset: 'BTS', currency: 'XBTSX.USDT' },
-      'BTS_XBTSX.USDC': { asset: 'BTS', currency: 'XBTSX.USDC' },
+      'BTS_IOB.XLM': { asset: 'BTS', currency: 'IOB.XLM' },
+      'BTS_BTWTY.BTC': { asset: 'BTS', currency: 'BTWTY.BTC' },
       'BTS_TWENTIX': { asset: 'BTS', currency: 'TWENTIX' },
       'BTS_IOB.XRP': { asset: 'BTS', currency: 'IOB.XRP' },
-      'XBTSX.LTC_BTWTY.BTC': { asset: 'XBTSX.LTC', currency: 'BTWTY.BTC' }
+      'BTWTY.EOS_BTWTY.BTC': { asset: 'BTWTY.EOS', currency: 'BTWTY.BTC' }
     };
 
+    // Picking a market loads it at once; Custom Pair... opens the fields to type one
     function onPresetChange(val) {
       if (PRESETS[val]) {
         document.getElementById('input-asset').value = PRESETS[val].asset;
         document.getElementById('input-currency').value = PRESETS[val].currency;
+        updatePairSummary();
+        connectAndPoll();
+      } else if (val === 'custom') {
+        syncMarketSelect(); // keep showing the loaded market until a typed one loads
+        const card = document.getElementById('pair-card');
+        pairCardTouched = true; // the desktop's account updates must not fold it while typing
+        card.open = true;
+        card.scrollIntoView({ block: 'nearest' });
+        const assetInput = document.getElementById('input-asset');
+        assetInput.focus();
+        assetInput.select();
       }
+    }
+
+    // The Active Market picker always names the pair the book is showing
+    function syncMarketSelect() {
+      const key = Object.keys(PRESETS).find(k =>
+        PRESETS[k].asset === activeCache.asset && PRESETS[k].currency === activeCache.currency);
+      const typed = document.getElementById('opt-active-custom');
+      typed.hidden = !!key;
+      typed.textContent = key ? '' : `${activeCache.asset} / ${activeCache.currency}`;
+      document.getElementById('select-preset').value = key || 'active-custom';
+    }
+
+    // A new market: numbers typed for the old one are cleared, and the book shows it is loading
+    function startMarketSwitch() {
+      for (const id of ['buy-price', 'buy-amount', 'sell-price', 'sell-amount', 'ladder-low', 'ladder-high', 'ladder-total']) {
+        document.getElementById(id).value = '';
+      }
+      bookTop = null;
+      bookTopSig = '';
+      renderLadderPreview();
+      showBookMessage('Loading order book...');
+      resetSpread();
+    }
+
+    // A typed pair loads on Enter or on leaving the field, once both assets are filled in
+    function loadTypedPair() {
+      const asset = document.getElementById('input-asset').value.trim().toUpperCase();
+      const currency = document.getElementById('input-currency').value.trim().toUpperCase();
+      if (!asset || !currency) return;
+      if (asset === activeCache.asset && currency === activeCache.currency) return;
+      connectAndPoll();
     }
 
     function updateClock() {
@@ -919,16 +1091,80 @@
       } catch (e) {}
     }
 
+    let bookShownFor = null; // the 'ASSET/CURRENCY' the book on screen belongs to
+    const activeKey = () => activeCache.asset + '/' + activeCache.currency;
+
     async function fetchOrderBook() {
       const asset = activeCache.asset;
       const currency = activeCache.currency;
+      const key = activeKey();
 
       try {
-        const book = await rpcQuery('database', 'get_order_book', [currency, asset, 25]);
+        const [book, top] = await Promise.all([
+          rpcQuery('database', 'get_order_book', [currency, asset, 25]),
+          fetchBookTop(asset, currency).catch(e => { console.warn('fetchBookTop error:', e); return null; })
+        ]);
+        // The market changed while this loaded: the newer market's fetch draws the book
+        if (key !== activeKey()) return;
         renderBook(book);
+        bookShownFor = key;
+        setBookTop(top);
       } catch (e) {
         console.warn('fetchOrderBook error:', e);
+        // Only when nothing of this market is on screen yet; a failed refresh keeps the last book
+        if (key === activeKey() && bookShownFor !== key) {
+          showBookMessage(`Couldn't load ${asset} / ${currency}. Check the asset names.`);
+        }
       }
+    }
+
+    // The best bid and ask of the active market at their exact on-chain prices (integer units), for
+    // flagging ladder rungs that would fill at once: { base, quote, ask, bid } or null when not loaded
+    let bookTop = null;
+    let bookTopSig = '';
+
+    async function fetchBookTop(asset, currency) {
+      const [base, quote] = await Promise.all([resolveAsset(asset), resolveAsset(currency)]);
+      const orders = await rpcQuery('database', 'get_limit_orders', [base.id, quote.id, 10]);
+      return { base, quote, ...MicrodexOrders.topOfBook(orders, base.id, quote.id) };
+    }
+
+    // The preview is redrawn only when the best prices move, so its scroll position survives polling
+    function setBookTop(top) {
+      const sig = top ? [top.base.id, top.quote.id, ...[top.ask, top.bid].map(p => p ? `${p.base}/${p.quote}` : '-')].join(' ') : '';
+      bookTop = top;
+      if (sig === bookTopSig) return;
+      bookTopSig = sig;
+      renderLadderPreview();
+    }
+
+    // bookTop, when it belongs to this pair
+    function topFor(base, quote) {
+      return bookTop && bookTop.base.id === base.id && bookTop.quote.id === quote.id ? bookTop : null;
+    }
+
+    // A price from the node's order book as exact decimal text, trailing zeros dropped
+    function bookPriceText(price) {
+      try {
+        const d = MicrodexOrders.parseDecimal(price);
+        return MicrodexOrders.formatDecimal(d.n, d.scale);
+      } catch (e) {
+        return parseFloat(price).toFixed(8);
+      }
+    }
+
+    function showBookMessage(text) {
+      bookShownFor = null;
+      const row = `<tr><td colspan="3" style="text-align:center; color:var(--muted); padding:16px;">${esc(text)}</td></tr>`;
+      document.getElementById('bids-body').innerHTML = row;
+      document.getElementById('asks-body').innerHTML = row;
+    }
+
+    function resetSpread() {
+      document.getElementById('spread-display').innerHTML =
+        '<span class="summary-label">TOP BID:</span> <span style="color:var(--green)">--</span> ' +
+        '<span class="summary-label" style="margin-left:8px;">SPREAD:</span> <span style="color:var(--amber); font-weight:700;">-- (0.00%)</span> ' +
+        '<span class="summary-label" style="margin-left:8px;">TOP ASK:</span> <span style="color:var(--red)">--</span>';
     }
 
     function renderBook(book) {
@@ -949,10 +1185,11 @@
         let cum = 0;
         bidsBody.innerHTML = book.bids.map(b => {
           const p = parseFloat(b.price);
+          const exact = bookPriceText(b.price);
           const v = parseFloat(b.quote);
           cum += v;
           const pct = (cum / maxBidCum) * 100;
-          return `<tr onclick="fillPrice(${p}, event)">
+          return `<tr onclick="fillPrice('${exact}', event, 'bid')" title="${exact}">
             <td><div class="depth-bg" style="width:${pct}%"></div><span style="position:relative">${cum.toFixed(5)}</span></td>
             <td style="color:var(--text)">${v.toFixed(5)}</td>
             <td style="color:var(--green); font-weight:600;">${p.toFixed(8)}</td>
@@ -967,10 +1204,11 @@
         let cum = 0;
         asksBody.innerHTML = book.asks.map(a => {
           const p = parseFloat(a.price);
+          const exact = bookPriceText(a.price);
           const v = parseFloat(a.quote);
           cum += v;
           const pct = (cum / maxAskCum) * 100;
-          return `<tr onclick="fillPrice(${p}, event)">
+          return `<tr onclick="fillPrice('${exact}', event, 'ask')" title="${exact}">
             <td style="color:var(--red); font-weight:600;">${p.toFixed(8)}</td>
             <td style="color:var(--text)">${v.toFixed(5)}</td>
             <td><div class="depth-bg" style="width:${pct}%"></div><span style="position:relative">${cum.toFixed(5)}</span></td>
@@ -988,18 +1226,139 @@
           `<span class="summary-label">TOP BID:</span> <span style="color:var(--green); font-weight:700;">${topBid.toFixed(8)}</span> ` +
           `<span class="summary-label" style="margin-left:12px;">SPREAD:</span> <span style="color:var(--amber); font-weight:700;">${spread.toFixed(8)} (${spreadPct.toFixed(3)}%)</span> ` +
           `<span class="summary-label" style="margin-left:12px;">TOP ASK:</span> <span style="color:var(--red); font-weight:700;">${topAsk.toFixed(8)}</span>`;
+      } else {
+        resetSpread(); // a one-sided book has no spread
       }
     }
 
-    // A book row click: both single-order prices, or in Ladder mode the low price (Shift: the high)
-    function fillPrice(p, ev) {
+    // A book row click (price: the row's exact decimal text, book: 'bid' or 'ask'): both single-order
+    // prices, or in Ladder mode the price that book fills (ladderBoxFor); Shift fills the other one.
+    function fillPrice(price, ev, book) {
       if (orderMode === 'ladder') {
-        document.getElementById(ev && ev.shiftKey ? 'ladder-high' : 'ladder-low').value = p.toFixed(8);
-        renderLadderPreview();
+        const which = ladderBoxFor(book);
+        setLadderPrice(ev && ev.shiftKey ? (which === 'low' ? 'high' : 'low') : which, price, true);
         return;
       }
-      document.getElementById('buy-price').value = p.toFixed(8);
-      document.getElementById('sell-price').value = p.toFixed(8);
+      document.getElementById('buy-price').value = price;
+      document.getElementById('sell-price').value = price;
+    }
+
+    // ── Ladder prices: which book fills which, quick fills, one-unit nudges ──
+    // Buy: the bid book fills Low, the ask book High. Sell: the bid book fills High, the ask book Low.
+    function ladderBoxFor(book) {
+      const sell = document.getElementById('ladder-side').value === 'sell';
+      return (book === 'bid') !== sell ? 'low' : 'high';
+    }
+
+    // The labels and Best bid / Best ask titles follow the side
+    function showLadderSources() {
+      for (const book of ['bid', 'ask']) {
+        const which = ladderBoxFor(book);
+        const src = document.getElementById(`ladder-${which}-src`);
+        src.className = `ladder-src ${book}`;
+        src.textContent = book === 'bid' ? '· click a bid' : '· click an ask';
+        document.getElementById(`btn-best-${book}`).title = `The best ${book}, into ${which === 'low' ? 'Low' : 'High'}`;
+      }
+    }
+
+    function setLadderPrice(which, price, flash) {
+      document.getElementById('ladder-' + which).value = price;
+      if (flash) {
+        const group = document.getElementById(`ladder-${which}-group`);
+        group.classList.remove('just-filled');
+        void group.offsetWidth; // restart the flash on a repeat click
+        group.classList.add('just-filled');
+        // Drop it once played, or showing the ladder again would replay it
+        group.addEventListener('animationend', () => group.classList.remove('just-filled'), { once: true });
+      }
+      renderLadderPreview();
+    }
+
+    // The best bid or ask, as the book shows it, into the highlighted price
+    function fillLadderFromTop(kind) {
+      const row = ((kind === 'bid' ? currentBook.bids : currentBook.asks) || [])[0];
+      if (!row || bookShownFor !== activeKey()) {
+        B95.notify('microDEX', `No ${kind} in the book yet`);
+        return;
+      }
+      fillPrice(bookPriceText(row.price), null, kind);
+    }
+
+    // One unit of the price's last decimal up or down, keeping its decimals
+    function nudgeLadder(which, dir) {
+      const input = document.getElementById('ladder-' + which);
+      let next = null;
+      try { next = MicrodexOrders.nudgePrice(input.value.trim(), dir); } catch (e) { /* not a number yet */ }
+      if (next === null) return;
+      setLadderPrice(which, next);
+    }
+
+    const decCompare = (a, b) => {
+      const x = MicrodexOrders.toUnits(a, 40), y = MicrodexOrders.toUnits(b, 40);
+      return x < y ? -1 : x > y ? 1 : 0;
+    };
+    const decimalsOf = (v) => { try { return MicrodexOrders.parseDecimal(v).scale; } catch (e) { return 0; } };
+
+    // While the pointer is on Edge, the price box it will set wears the Edge frame
+    function showEdgeTarget(on) {
+      const near = document.getElementById('ladder-side').value === 'sell' ? 'low' : 'high';
+      for (const k of ['low', 'high']) {
+        document.getElementById('ladder-' + k + '-group').classList.toggle('edge-target', on && k === near);
+      }
+    }
+
+    // Edge (mode 'inside'): one price step inside the spread, for the size of this ladder's orders: a
+    // buy ladder's High just above the best bid, a sell ladder's Low just below the best ask, first in
+    // line on its side. Mode 'rest' (the crossing warning's button): the closest price to the other
+    // side that still rests: High just below the best ask, Low just above the best bid.
+    // Either way a bound past the new price is pulled back to it too.
+    function setLadderEdge(mode = 'inside') {
+      const inside = mode !== 'rest';
+      const side = document.getElementById('ladder-side').value;
+      const val = (id) => document.getElementById(id).value.trim();
+      const base = knownAsset(document.getElementById('input-asset').value);
+      const quote = knownAsset(document.getElementById('input-currency').value);
+      const top = base && quote ? topFor(base, quote) : null;
+      const kind = (side === 'buy') === inside ? 'bid' : 'ask';
+      if (!top || !top[kind]) {
+        B95.notify('microDEX', top ? `No ${kind}s in the book` : `No best ${kind} loaded for this pair yet`);
+        return;
+      }
+      if (!val('ladder-total')) {
+        B95.notify('microDEX', 'Enter Steps and Total first: one price step depends on the size of each order');
+        return;
+      }
+      const near = side === 'buy' ? 'high' : 'low', far = side === 'buy' ? 'low' : 'high';
+      let edge = null;
+      try {
+        // Each rung's amount carries the prices' decimals, so settle the edge against its own result
+        for (let i = 0; i < 3; i++) {
+          const prices = { low: val('ladder-low'), high: val('ladder-high'), [near]: edge || val('ladder-' + near) };
+          const [rung] = MicrodexOrders.ladder({
+            low: prices.low || prices.high || '1', high: prices.high || prices.low || '1',
+            steps: val('ladder-steps'), total: val('ladder-total')
+          });
+          const next = (inside ? MicrodexOrders.insidePrice : MicrodexOrders.edgePrice)({ side, amount: rung.amount, base, quote, top });
+          if (next === edge) break;
+          edge = next;
+          if (edge === null) break;
+        }
+      } catch (e) {
+        B95.notify('microDEX', e.message);
+        return;
+      }
+      if (edge === null) {
+        B95.notify('microDEX', inside
+          ? `The spread is narrower than one price step for orders of this size: a price ${side === 'buy' ? 'above the best bid' : 'below the best ask'} would fill at once`
+          : `No price ${side === 'buy' ? 'below the best ask' : 'above the best bid'} fits orders of this size`);
+        return;
+      }
+      document.getElementById('ladder-' + near).value = edge;
+      const farVal = val('ladder-' + far);
+      try {
+        if (farVal && decCompare(farVal, edge) === (side === 'buy' ? 1 : -1)) document.getElementById('ladder-' + far).value = edge;
+      } catch (e) { /* an unreadable far price is left for the preview to report */ }
+      renderLadderPreview();
     }
 
     // ── Order entry mode: Single or Ladder (remembered in this browser) ──
@@ -1020,6 +1379,14 @@
       document.getElementById('ladder-side').value = side;
       document.getElementById('ladder-side-buy').setAttribute('aria-pressed', String(side === 'buy'));
       document.getElementById('ladder-side-sell').setAttribute('aria-pressed', String(side === 'sell'));
+      // Edge names what it sets: a buy ladder's High just above the bid, a sell ladder's Low just below the ask
+      const edgeBtn = document.getElementById('btn-ladder-edge');
+      edgeBtn.textContent = side === 'sell' ? 'Edge: just below ask' : 'Edge: just above bid';
+      edgeBtn.title = side === 'sell'
+        ? 'Sets Low one price step below the best ask, for the size of each order: first in line among the asks'
+        : 'Sets High one price step above the best bid, for the size of each order: first in line among the bids';
+      if (edgeBtn.matches(':hover, :focus')) showEdgeTarget(true);
+      showLadderSources();
       renderLadderPreview();
     }
 
@@ -1070,8 +1437,44 @@
       }
 
       const b = (n) => esc(units(n, base)), q = (n) => esc(units(n, quote));
-      const rows = (side === 'sell' ? totals.rows.slice().reverse() : totals.rows).map(r =>
-        `<tr><td class="lp-price">${esc(r.price)}</td><td>${b(r.base)}</td><td>${q(r.quote)}</td></tr>`).join('');
+      // Each rung at the price its order holds on chain (quote ÷ base after rounding to the assets'
+      // precision), and whether it would fill at once against the best price on the other side
+      const top = topFor(base, quote);
+      // At least 8 decimals, more for finer typed prices, but no more than 12 (book clicks bring 18)
+      const scale = Math.min(12, Math.max(8, decimalsOf(val('ladder-low')), decimalsOf(val('ladder-high'))));
+      let crossing = 0, adjusted = 0;
+      const rows = (side === 'sell' ? totals.rows.slice().reverse() : totals.rows).map(r => {
+        const cp = MicrodexOrders.chainPrice(r, base, quote, scale);
+        const moved = !cp.exact || decCompare(cp.price, r.price) !== 0;
+        const cross = !!top && MicrodexOrders.crossesBook(side, r, top);
+        if (cross) crossing++;
+        if (moved) adjusted++;
+        const title = `Ladder price ${r.price}; on chain ${units(r.quote, quote)} ${quoteSym} for ${units(r.base, base)} ${baseSym}` +
+          (cross ? ' (fills at once)' : '');
+        return `<tr${cross ? ' class="lp-cross"' : ''} title="${esc(title)}"><td class="lp-price">${cross ? '⚠ ' : ''}` +
+          `${cp.exact ? '' : '≈'}${esc(cp.price)}${moved ? '<span class="lp-adj">*</span>' : ''}</td>` +
+          `<td>${b(r.base)}</td><td>${q(r.quote)}</td></tr>`;
+      }).join('');
+
+      const kind = side === 'buy' ? 'ask' : 'bid';
+      let guard;
+      if (!top) {
+        guard = `<div class="lp-note warn">The best bid and ask aren't loaded, so rungs that would fill at once can't be flagged.</div>`;
+      } else if (crossing) {
+        const best = MicrodexOrders.chainPrice(top[kind], base, quote, scale);
+        guard = `<div class="lp-note warn">⚠ ${plural(crossing, 'rung')} at or past the best ${kind} (${best.exact ? '' : '≈'}${esc(best.price)}) ` +
+          `${crossing === 1 ? 'fills' : 'fill'} at once at the resting orders' prices instead of waiting on the book.` +
+          `<button type="button" class="mini-btn" onclick="setLadderEdge('rest')">Move ${side === 'buy' ? 'below the ask' : 'above the bid'}</button></div>`;
+      } else {
+        guard = '';
+      }
+      const adjNote = adjusted
+        ? `<div class="lp-note"><span class="lp-adj">*</span> On-chain price after rounding to ${esc(quoteSym)}'s ${quote.prec} decimals; hover a rung for its ladder price.</div>`
+        : '';
+      if (crossing) {
+        btn.className = 'btn btn-amber';
+        btn.textContent = `ADD ${plural(steps, side.toUpperCase() + ' ORDER').toUpperCase()} · ${crossing} FILL NOW`;
+      }
       const verb = side === 'buy' ? `Spends ${q(totals.quote)} ${esc(quoteSym)} for ${b(totals.base)} ${esc(baseSym)}`
         : `Sells ${b(totals.base)} ${esc(baseSym)} for ${q(totals.quote)} ${esc(quoteSym)}`;
 
@@ -1094,10 +1497,11 @@
       } catch (e) { /* the size check is a hint only */ }
 
       box.innerHTML = `<div class="lp-rows"><table>
-          <thead><tr><th>Price</th><th>${esc(baseSym)}</th><th>${esc(quoteSym)}</th></tr></thead>
+          <thead><tr><th>Price on chain</th><th>${esc(baseSym)}</th><th>${esc(quoteSym)}</th></tr></thead>
           <tbody>${rows}</tbody>
           <tbody class="lp-total"><tr><td>Total</td><td>${b(totals.base)}</td><td>${q(totals.quote)}</td></tr></tbody>
         </table></div>
+        ${guard}${adjNote}
         <div class="lp-note">${verb}. ${fit}</div>`;
     }
 
@@ -1126,6 +1530,7 @@
       'STH': { id: '1.3.4099', prec: 6 },
       'TWENTIX.BTSPOOL': { id: '1.3.5773', prec: 5 },
       'IOB.XRP': { id: '1.3.5537', prec: 4 },
+      'IOB.XLM': { id: '1.3.6444', prec: 4 },
       'XBTSX.BTC': { id: '1.3.4157', prec: 8 }
     };
 
@@ -1156,13 +1561,24 @@
       return null; // never substitute another account
     }
 
+    // Loads the pair in the Asset and Currency fields (or refreshes it) and shows it as the active market
     async function connectAndPoll() {
-      activeCache.asset = document.getElementById('input-asset').value.trim().toUpperCase();
-      activeCache.currency = document.getElementById('input-currency').value.trim().toUpperCase();
+      const asset = document.getElementById('input-asset').value.trim().toUpperCase();
+      const currency = document.getElementById('input-currency').value.trim().toUpperCase();
+      if (!asset || !currency) {
+        B95.notify('microDEX', 'Enter both assets of the pair');
+        syncMarketSelect();
+        return;
+      }
+      document.getElementById('input-asset').value = asset;
+      document.getElementById('input-currency').value = currency;
+      updatePairSummary();
+      const switched = asset !== activeCache.asset || currency !== activeCache.currency;
+      activeCache.asset = asset;
+      activeCache.currency = currency;
       activeCache.account = document.getElementById('input-account').value.trim();
-
-      const pairEl = document.getElementById('market-pair-display');
-      if (pairEl) pairEl.textContent = activeCache.asset + ' / ' + activeCache.currency;
+      syncMarketSelect();
+      if (switched) startMarketSwitch();
 
       try {
         await Promise.all([fetchOrderBook(), fetchTickerPrices()]);
@@ -1262,6 +1678,10 @@
       }
       const ctx = await orderContext();
       if (!ctx) return;
+      // Rungs that would fill at once are shown in the preview (amber rows, warning, button); no dialog.
+      // Without the best bid and ask nothing could be flagged, so ask first.
+      if (!topFor(ctx.base, ctx.quote) &&
+          !confirm(`The best bid and ask for ${ctx.base.symbol}/${ctx.quote.symbol} aren't loaded, so any rung that would fill at once can't be flagged. Add the ladder anyway?`)) return;
       try {
         addToBundle(rungs.map(r => orderEntry(ctx, side, r.price, r.amount)));
       } catch (e) {
@@ -1329,6 +1749,7 @@
     function renderBundleList() {
       const list = document.getElementById('bundle-list');
       document.getElementById('bundle-count').textContent = bundle.length ? `(${plural(bundle.length, 'op')})` : '';
+      document.getElementById('btn-clear-tx').disabled = !bundle.length;
       if (!bundle.length) {
         list.innerHTML = '<div class="bundle-empty">// Buy, Sell, Cancel All and Ladder add operations here</div>';
         return;
@@ -1452,7 +1873,7 @@
     setInterval(() => { if (B95.visible()) fetchOrderBook(); }, 3000);
     setInterval(() => { if (B95.visible()) fetchTickerPrices(); }, 10000);
 
-    // BitShares95 desktop login fills the account field until you type your own
+    // BitShares Workstation desktop login fills the account field until you type your own
     const accountInput = document.getElementById('input-account');
     accountInput.addEventListener('input', () => { accountInput.dataset.userEdited = 'true'; });
 
@@ -1460,8 +1881,21 @@
     for (const id of ['input-asset', 'input-currency', 'input-account']) {
       document.getElementById(id).addEventListener('input', () => { updatePairSummary(); renderLadderPreview(); });
     }
-    document.getElementById('select-preset').addEventListener('change', () => { updatePairSummary(); renderLadderPreview(); });
+    for (const id of ['input-asset', 'input-currency']) {
+      const input = document.getElementById(id);
+      input.addEventListener('change', loadTypedPair);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadTypedPair(); });
+    }
     document.querySelector('#pair-card > summary').addEventListener('click', () => { pairCardTouched = true; });
+    // ↑/↓ move a ladder price one unit of its last decimal (a number box would otherwise step by a whole 1)
+    for (const which of ['low', 'high']) {
+      const input = document.getElementById('ladder-' + which);
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        nudgeLadder(which, e.key === 'ArrowUp' ? 1 : -1);
+      });
+    }
     updatePairSummary();
     foldPairCardFor(accountInput.value.trim());
     let savedMode = 'single';

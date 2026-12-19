@@ -153,6 +153,11 @@
     .bad-t { color: var(--red); font-weight: 700; }
     .empty { padding: 18px; text-align: center; color: var(--text-mute); font-size: 13px; }
     .notes { list-style: none; margin-top: 8px; font-size: 11px; color: var(--text-mute); display: flex; flex-direction: column; gap: 2px; }
+    .notes li.warn { color: var(--yellow); }
+    td .sub.tcr-new { color: var(--accent); font-weight: 700; }
+    .label.top { align-self: start; padding-top: 3px; }
+    .field-note { font-size: 11px; color: var(--text-mute); margin-top: 4px; max-width: 640px; }
+    #target-note { font-size: 11px; color: var(--text-mute); }
 
     .plan-grid { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; }
     .radio { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
@@ -185,7 +190,13 @@
       .wrap { padding: 12px 16px; }
       .plan-grid { grid-template-columns: 1fr; }
     }
+
+    /* Touch screens: labels set under 11px come up to 11px, the smallest size that reads easily on a phone */
+    @media (pointer: coarse) {
+      .stat .k, th, td .sub { font-size: 11px; }
+    }
   </style>
+  <link rel="stylesheet" href="../shared/phone.css">
 </head>
 <body>
   <header>
@@ -194,7 +205,7 @@
         <div class="brand-icon">🛡</div>
         <div>
           <div class="brand-name">Margin Guard</div>
-          <div class="brand-sub">Your BTS-backed margin positions · collateral top-up · Op 3</div>
+          <div class="brand-sub">Your BTS-backed margin positions · collateral top-up · TCR · Op 3</div>
         </div>
       </div>
       <div class="status-pill connecting" id="node-pill"><span class="status-dot"></span><span id="node-text">Connecting...</span></div>
@@ -222,7 +233,7 @@
         <div class="card-title">Margin positions</div>
         <div class="inline">
           <label for="in-min">Collateral from</label>
-          <input type="text" id="in-min" class="w-num" value="1,000,000" inputmode="decimal" autocomplete="off" spellcheck="false" />
+          <input type="text" id="in-min" class="w-num" value="1,000,000" inputmode="decimal" autocomplete="off" spellcheck="false" title="Positions with less BTS collateral are not listed. Remembered in this browser." />
           <span>BTS</span>
           <button class="btn" id="btn-refresh" type="button">Refresh</button>
         </div>
@@ -238,7 +249,7 @@
               <th title="Collateral ratio at the median feed, and the maintenance ratio">CR (MCR)</th>
               <th title="How far BTS can fall against the debt asset before a margin call">Headroom</th>
               <th title="Debt asset per BTS at which the position is margin-called">Call price</th>
-              <th title="Target collateral ratio, kept as it is">TCR</th>
+              <th title="Target collateral ratio. Under it: how much of the debt a margin call buys back if the feed ends 1% past the call line (or now, for a position already further under it), at the worst price the chain allows (MSSR). With no TCR the call closes the whole position.">TCR</th>
               <th>Add BTS</th>
               <th>After</th>
             </tr>
@@ -262,8 +273,17 @@
         <div class="inline">
           <label class="radio"><input type="radio" name="mode" value="even" checked /> Even out: lift the weakest positions to one level</label>
           <label class="radio"><input type="radio" name="mode" value="target" /> Up to CR</label>
-          <input type="text" id="in-target" class="w-cr" value="2.00" inputmode="decimal" autocomplete="off" spellcheck="false" />
+          <input type="text" id="in-target" class="w-cr" value="" placeholder="2.00" inputmode="decimal" autocomplete="off" spellcheck="false" title="Starts at 1.5 × the highest MCR among the positions shown, until you change it" />
           <span>x, weakest first</span>
+          <span id="target-note"></span>
+        </div>
+        <span class="label top">TCR</span>
+        <div>
+          <div class="inline">
+            <label class="radio"><input type="radio" name="tcr" value="keep" checked /> Keep as it is</label>
+            <label class="radio"><input type="radio" name="tcr" value="mcr" /> Set to MCR where it is missing or higher</label>
+          </div>
+          <div class="field-note">With no TCR, a margin call buys back all the debt and closes the position. With TCR at MCR, it buys back only enough debt to put the position back over the call line. A ticked position whose TCR changes but gets no BTS from the plan gets 1 BTS, because every update must add collateral or debt.</div>
         </div>
       </div>
       <div class="summary" id="summary">Enter how much BTS to add.</div>
@@ -273,7 +293,7 @@
         <button class="btn" id="btn-download" type="button" disabled>Download JSON</button>
         <button class="btn" id="btn-copy" type="button" disabled>Copy JSON</button>
       </div>
-      <div class="hint" id="signer-hint">Nothing is signed here. Each position gets one call_order_update that adds collateral only: debt is unchanged and its target collateral ratio is kept. Try a small amount on one position first and confirm it on chain.</div>
+      <div class="hint" id="signer-hint">Nothing is signed here. Each position gets one call_order_update that adds collateral only: debt is unchanged, and its target collateral ratio is kept unless you set it to MCR. Try a small amount on one position first and confirm it on chain.</div>
       <details>
         <summary>Request JSON</summary>
         <pre id="json-preview">—</pre>
@@ -291,6 +311,7 @@
     const REDISCOVER_MS = 5 * 60 * 1000;     // look for positions opened elsewhere this often
     const REBUILD_AFTER_MS = 10 * 60 * 1000; // rebuild before use so the hour-long expiration stays fresh
     const ORDER_PAGE = 100;
+    const MIN_KEY = 'b95-margin-guard-min'; // the "Collateral from" threshold, kept between visits
 
     // A poll is two reads side by side: get_account_balances for liquid BTS, and one get_objects for the
     // known call orders, the feeds of the positions shown and chain time. The position list itself
@@ -309,6 +330,7 @@
       chainTime: null,     // { ms, at }: chain time at local time `at`
       positions: [],
       excluded: new Set(), // position ids left out of the plan
+      targetEdited: false, // the "up to CR" field follows 1.5 x MCR until the user types in it
       dataKey: '',
       loadError: null,
       loaded: false,
@@ -326,6 +348,18 @@
     const crx = (x) => (Number.isFinite(x) ? `${x.toFixed(3)}x` : '—');
     const sig = (x) => (Number.isFinite(x) && x > 0 ? (x >= 1 ? x.toFixed(4) : x.toPrecision(4)) : '—');
     const headClass = (view) => (view.level <= 1 ? 'bad-t' : view.headroomPct < 5 ? 'bad-t' : view.headroomPct < 20 ? 'warn' : 'ok');
+    // TCR: the value, its colour (none red, above MCR yellow, at or under MCR green) and what a call takes
+    // Chain ratios are permille: two decimals unless the third matters (1603 must not read as 1.60x)
+    const ratioText = (milli) => `${(milli / 1000).toFixed(milli % 10 ? 3 : 2)}x`;
+    const tcrText = (t) => (t === null ? 'none' : ratioText(t));
+    const tcrClass = (v) => (v.status === 'none' ? 'bad-t' : v.status === 'high' ? 'warn' : 'ok');
+    const sellsText = (v) => (v.status === 'none' ? 'call closes all' : `call sells ${pct(v.sells * 100)}${v.now ? ' now' : ''}`);
+    function tcrTitle(p) {
+      const v = p.tcrView;
+      if (v.status === 'none') return 'No TCR: a margin call buys back the whole debt and closes the position.';
+      if (v.status === 'mcr') return `TCR at or under MCR (${ratioText(p.feed.mcrMilli)}), so the chain uses MCR: a margin call buys back only enough debt to put the position back over the call line.`;
+      return `TCR above MCR (${ratioText(p.feed.mcrMilli)}): every margin call also buys back the slice between them, ${pct(M.callShare(p.tcr, p.feed, p.feed.mcr) * 100)} of the debt even at the line.`;
+    }
     const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
     function el(tag, attrs = {}, ...kids) {
@@ -366,6 +400,7 @@
       if (same) return; // context updates (node latency etc.) keep the plan
       Object.assign(state, { liquid: null, orders: [], positions: [], bitassets: {}, fetchedFeeds: new Set(), discoveredAt: 0, dataKey: '', loaded: false, loadError: null });
       state.excluded.clear();
+      state.targetEdited = false;
       recompute();
       load(true);
     }
@@ -468,6 +503,7 @@
       $('in-min').classList.toggle('bad', !minR.ok);
       const minCollateral = minR.ok ? minR.units : M.DEFAULT_MIN_COLLATERAL;
       const mode = document.querySelector('input[name=mode]:checked').value;
+      const setTcr = document.querySelector('input[name=tcr]:checked').value;
       const targetText = $('in-target').value.trim();
       const targetCr = Number(targetText);
       const targetOk = mode !== 'target' || (/^\d+(\.\d+)?$/.test(targetText) && targetCr >= 1 && targetCr <= 20);
@@ -475,7 +511,7 @@
       const budgetText = $('in-budget').value.trim();
       const budgetR = budgetText ? M.parseAmount(budgetText) : null;
       $('in-budget').classList.toggle('bad', !!budgetR && !budgetR.ok);
-      return { minCollateral, mode, targetCr, targetOk, budgetText, budgetR };
+      return { minCollateral, mode, setTcr, targetCr, targetOk, budgetText, budgetR };
     }
 
     // ── Derive the plan, table and request ──────────────────────
@@ -488,10 +524,28 @@
 
     function addMsg(text, cls) { $('msgs').append(el('li', { class: cls }, text)); }
 
+    // BTS that can go into the plan: liquid less the fee reserve, and, when TCRs are set to MCR, 1 BTS for
+    // each position whose TCR changes (it may get nothing from the budget, and an update must add something)
+    function budgetRoom(included, setTcr) {
+      const need = setTcr === 'mcr' ? included.filter(M.tcrNeedsReset).length : 0;
+      const tcrReserve = M.MIN_TOPUP * BigInt(need);
+      const room = state.liquid === null ? 0n : M.spendable(state.liquid, state.opFee || 0n, Math.max(1, included.length));
+      return { need, tcrReserve, room, max: room > tcrReserve ? room - tcrReserve : 0n };
+    }
+
+    // The "up to CR" field starts at 1.5 x the highest MCR shown and follows it until the user types in it
+    function followTargetDefault(shown) {
+      const d = state.targetEdited ? null : M.defaultTargetCr(shown);
+      $('target-note').textContent = d === null ? '' : `${M.TARGET_OVER_MCR} × highest MCR (${ratioText(Math.max(...shown.map(p => p.feed.mcrMilli)))})`;
+      if (d === null || $('in-target').value === d.toFixed(2)) return false;
+      $('in-target').value = d.toFixed(2);
+      return true;
+    }
+
     function recompute() {
       clearRequest();
       $('msgs').textContent = '';
-      const inp = readInputs();
+      let inp = readInputs();
       const { from } = state;
 
       const btsBacked = state.positions.filter(p => p.btsBacked && p.debt > 0n);
@@ -500,27 +554,33 @@
       const included = shown.filter(p => !state.excluded.has(p.id));
       const unpriced = large.filter(p => p.pending);
       if (state.loaded && M.bitassetIdsFor(state.orders, state.assets, inp.minCollateral).some(id => !state.fetchedFeeds.has(id))) loadFeedsSoon();
-      const fee = state.opFee || 0n;
-      const max = state.liquid === null ? 0n : M.spendable(state.liquid, fee, Math.max(1, included.length));
+      if (followTargetDefault(shown)) inp = readInputs();
+      const { need: tcrNeed, tcrReserve, room, max } = budgetRoom(included, inp.setTcr);
 
       $('st-liquid').textContent = state.liquid === null ? '—' : fmtBts(state.liquid);
       $('st-locked').textContent = state.loaded ? fmtBts(shown.reduce((s, p) => s + p.collateral, 0n)) : '—';
       $('st-count').textContent = state.loaded ? `${shown.length} of ${state.positions.length}` : '—';
       $('btn-max').disabled = !from || max <= 0n || !included.length;
-      $('budget-out').textContent = state.liquid === null ? '' : `max ${fmtBts(max, 2)} BTS (100 BTS stays for fees)`;
+      $('budget-out').textContent = state.liquid === null ? ''
+        : `max ${fmtBts(max, 2)} BTS (100 BTS stays for fees${tcrNeed ? `, ${fmtBts(tcrReserve)} BTS for TCR changes` : ''})`;
       $('budget-out').className = '';
 
-      // The plan, when the inputs allow one
+      // The plan, when the inputs allow one: a budget, or TCRs to set to MCR
       let budget = 0n, result = null, budgetError = null;
       if (inp.budgetR && inp.budgetR.ok) budget = inp.budgetR.units;
       else if (inp.budgetR) budgetError = inp.budgetR.error;
-      if (!budgetError && budget > max) budgetError = `More than the ${fmtBts(max, 2)} BTS that can be added (liquid BTS less the 100 BTS fee reserve).`;
-      if (budget > 0n && !budgetError && inp.targetOk && included.length) {
-        result = M.plan(included, budget, { mode: inp.mode, targetCr: inp.targetCr });
+      if (!budgetError && budget > max) {
+        budgetError = tcrNeed
+          ? `More than the ${fmtBts(max, 2)} BTS that can be added (liquid BTS less the 100 BTS fee reserve and 1 BTS for each TCR change).`
+          : `More than the ${fmtBts(max, 2)} BTS that can be added (liquid BTS less the 100 BTS fee reserve).`;
+      }
+      if (!budgetError && tcrReserve > room) budgetError = `Setting TCR needs 1 BTS per position (${fmtBts(tcrReserve)} BTS) on top of the 100 BTS fee reserve.`;
+      if (!budgetError && included.length && (budget > 0n ? inp.targetOk : tcrNeed > 0)) {
+        result = M.plan(included, budget, { mode: inp.mode, targetCr: inp.targetCr, setTcr: inp.setTcr });
       }
       state.result = result;
       renderTable(shown, result);
-      renderNotes(btsBacked, large, unpriced, inp.minCollateral);
+      renderNotes(btsBacked, large, unpriced, inp.minCollateral, inp.setTcr);
 
       if (!from) { $('summary').textContent = 'Log in on the desktop to see your positions.'; return; }
       if (state.loadError) { $('summary').textContent = ''; addMsg(`Couldn't load positions: ${state.loadError}`, 'err'); return; }
@@ -528,26 +588,43 @@
       if (!shown.length) { $('summary').textContent = 'No BTS-backed positions at or above the collateral threshold.'; return; }
       if (!included.length) { $('summary').textContent = 'Tick at least one position to include it in the plan.'; return; }
       if (budgetError) { $('summary').textContent = ''; addMsg(budgetError, 'err'); return; }
-      if (!inp.targetOk) { $('summary').textContent = ''; addMsg('Enter a target collateral ratio between 1 and 20.', 'err'); return; }
-      if (!result) { $('summary').textContent = 'Enter how much BTS to add.'; return; }
-
-      const gaining = result.rows.filter(r => r.add > 0n);
-      result.warnings.forEach(w => addMsg(w, 'warn'));
-      if (!gaining.length) {
-        $('summary').textContent = inp.mode === 'target'
-          ? `Every included position is already at ${inp.targetCr.toFixed(2)}x or above.`
-          : 'That amount is too small to be worth a top-up (each one is at least 1 BTS).';
+      if (budget > 0n && !inp.targetOk) { $('summary').textContent = ''; addMsg('Enter a target collateral ratio between 1 and 20.', 'err'); return; }
+      if (!result) {
+        $('summary').textContent = inp.setTcr === 'mcr'
+          ? 'Every ticked position already has its TCR at or under MCR. Enter how much BTS to add.'
+          : 'Enter how much BTS to add.';
         return;
       }
-      const weakest = gaining.reduce((a, r) => (r.after.level < a.after.level ? r : a), gaining[0]);
+
+      const ops = result.rows.filter(r => r.add > 0n);
+      const topped = ops.filter(r => !r.tcrOnly);
+      const tcrRows = result.rows.filter(r => r.tcrChanged);
+      result.warnings.forEach(w => addMsg(w, 'warn'));
       const s = $('summary');
       s.textContent = '';
-      s.append('Add ', el('strong', {}, `${fmtBts(result.spent, 2)} BTS`), ` across ${gaining.length} position${gaining.length > 1 ? 's' : ''}`);
-      if (inp.mode === 'even') s.append(', lifting each to ', el('strong', {}, headText({ level: result.level, headroomPct: (1 - 1 / result.level) * 100 })));
-      else s.append(` toward ${inp.targetCr.toFixed(2)}x, weakest first`);
-      s.append(`. The weakest topped-up position ends at ${crx(weakest.after.cr)} on ${weakest.position.symbol} (${headText(weakest.after)}).`);
-      if (result.unspent > 0n) s.append(` ${fmtBts(result.unspent, 2)} BTS stays in the wallet.`);
-      if (state.opFee !== null) addMsg(`Network fee about ${fmtBts(state.opFee * BigInt(gaining.length), 2)} BTS (${gaining.length} × op 3); BeetVault sets it.`, 'info');
+      if (topped.length) {
+        const weakest = topped.reduce((a, r) => (r.after.level < a.after.level ? r : a), topped[0]);
+        s.append('Add ', el('strong', {}, `${fmtBts(result.spent - result.tcrOnly, 2)} BTS`), ` across ${topped.length} position${topped.length > 1 ? 's' : ''}`);
+        if (inp.mode === 'even') s.append(', lifting each to ', el('strong', {}, headText({ level: result.level, headroomPct: (1 - 1 / result.level) * 100 })));
+        else s.append(` toward ${inp.targetCr.toFixed(2)}x, weakest first`);
+        s.append(`. The weakest topped-up position ends at ${crx(weakest.after.cr)} on ${weakest.position.symbol} (${headText(weakest.after)}).`);
+        if (result.unspent > 0n) s.append(` ${fmtBts(result.unspent, 2)} BTS stays in the wallet.`);
+      } else if (budget > 0n) {
+        s.append(inp.mode === 'target'
+          ? `Every included position is already at ${inp.targetCr.toFixed(2)}x or above.`
+          : 'That amount is too small to be worth a top-up (each one is at least 1 BTS).');
+      }
+      if (tcrRows.length) {
+        const carried = tcrRows.filter(r => r.tcrOnly).map(r => r.position.symbol);
+        const why = 'since every update must add collateral or debt';
+        s.append(s.textContent ? ' ' : '', 'Set TCR to MCR on ', el('strong', {}, tcrRows.map(r => r.position.symbol).join(', ')),
+          !carried.length ? '.'
+            : carried.length === tcrRows.length ? `, with 1 BTS ${carried.length > 1 ? 'each ' : ''}to carry the change, ${why}.`
+            : ` (${carried.join(', ')} ${carried.length > 1 ? 'get 1 BTS each' : 'gets 1 BTS'} to carry the change, ${why}).`);
+      }
+      if (!ops.length) return;
+      if (state.opFee !== null) addMsg(`Network fee about ${fmtBts(state.opFee * BigInt(ops.length), 2)} BTS (${ops.length} × op 3); BeetVault sets it.`, 'info');
+      if (tcrRows.length) addMsg('Changing TCR is a new kind of update here: try it on one small position first (untick the others) and check its TCR on chain before doing the rest.', 'info');
 
       buildRequest(result);
     }
@@ -583,17 +660,21 @@
           el('td', {}, el('span', { class: 'sym' }, p.symbol), el('span', { class: 'sub' }, `${p.debtId} · ${p.id}${p.feedExpired ? ' · feed expired' : ''}`)),
           el('td', { class: 'num' }, fmtBts(p.collateral)),
           el('td', { class: 'num' }, fmtDebt(p.debt, p.precision)),
-          el('td', { class: 'num' }, crx(p.cr), el('span', { class: 'sub' }, `MCR ${p.feed.mcr.toFixed(2)}x`)),
+          el('td', { class: 'num' }, crx(p.cr), el('span', { class: 'sub' }, `MCR ${ratioText(p.feed.mcrMilli)}`)),
           el('td', { class: 'num' }, ...headroom),
           el('td', { class: 'num' }, sig(p.callPrice), el('span', { class: 'sub' }, `feed ${sig(p.feedPrice)}`)),
-          el('td', { class: 'num' }, p.tcr === null ? '—' : `${(p.tcr / 1000).toFixed(2)}x`),
+          el('td', { class: 'num' },
+            el('span', { class: tcrClass(p.tcrView), title: tcrTitle(p) }, tcrText(p.tcr)),
+            r.tcrChanged
+              ? el('span', { class: 'sub tcr-new', title: 'This plan sets TCR to MCR' }, `→ ${tcrText(r.tcr)} · sells ${pct(r.tcrAfter.sells * 100)}${r.tcrAfter.now ? ' now' : ''}`)
+              : el('span', { class: 'sub' }, sellsText(p.tcrView))),
           el('td', { class: 'num' }, r.add > 0n ? el('span', { class: 'add' }, `+${fmtBts(r.add, 2)}`) : '—'),
           el('td', { class: 'num' }, ...after),
         ));
       });
     }
 
-    function renderNotes(btsBacked, large, unpriced, minCollateral) {
+    function renderNotes(btsBacked, large, unpriced, minCollateral, setTcr) {
       const notes = $('notes');
       notes.textContent = '';
       if (!state.loaded) return;
@@ -603,7 +684,17 @@
       // Not BTS-backed, or shown-size positions without a usable feed
       state.positions.filter(p => !p.eligible && !p.pending && (!p.btsBacked || p.collateral >= minCollateral))
         .forEach(p => notes.append(el('li', {}, `${p.symbol} (${p.id}): ${p.note}, so it isn't listed.`)));
+      const shown = large.filter(p => p.eligible);
+      const noTcr = shown.filter(p => p.tcrView.status === 'none').map(p => p.symbol);
+      const highTcr = shown.filter(p => p.tcrView.status === 'high');
+      if (noTcr.length) notes.append(el('li', { class: 'warn' }, `No TCR on ${noTcr.join(', ')}: a margin call there buys back the whole debt and closes the position.`));
+      // Each with its numbers, and what a call would take at its TCR against at MCR
+      if (highTcr.length) notes.append(el('li', { class: 'warn' }, 'TCR above MCR: ' + highTcr.map(p =>
+        `${p.symbol} has TCR ${tcrText(p.tcr)} against MCR ${ratioText(p.feed.mcrMilli)}, so a margin call would buy back ` +
+        `${pct(p.tcrView.sells * 100)} of its debt, against ${pct(M.callShare(p.feed.mcrMilli, p.feed, p.feed.mcr / M.CALL_OVERSHOOT) * 100)} with TCR at MCR`).join('; ') + '.'));
+      if ((noTcr.length || highTcr.length) && setTcr !== 'mcr') notes.append(el('li', {}, 'To change it, pick "Set to MCR" under TCR in the plan below.'));
       notes.append(el('li', {}, 'Call price is the debt asset per BTS at which the chain margin-calls the position, from the median feed.'));
+      notes.append(el('li', {}, 'Under each TCR: how much of the debt a margin call buys back if the feed ends 1% past the call line, at the worst price the chain allows (MSSR). "Now" marks a position already further under the line: a call takes that share as soon as a matching order appears.'));
     }
 
     // Chain time comes from the last poll (it reads 2.1.0), so building needs no call of its own
@@ -619,7 +710,9 @@
       if (!fits) addMsg(`${ops.length} top-ups are too long for a Sign in Beet link; use Download JSON and upload it in BeetVault.`, 'info');
       ['btn-download', 'btn-copy'].forEach(id => { $(id).disabled = false; });
       $('signer-hint').textContent = `Nothing is signed here. In BeetVault, pick ${state.from.name} (${state.from.id}) before signing. ` +
-        'Each position gets one call_order_update that adds collateral only: debt is unchanged and its target collateral ratio is kept.';
+        (result.rows.some(r => r.add > 0n && r.tcrChanged)
+          ? 'Each position gets one call_order_update that adds collateral and leaves debt unchanged; its target collateral ratio is set to MCR where the table shows →, and kept on the rest.'
+          : 'Each position gets one call_order_update that adds collateral only: debt is unchanged and its target collateral ratio is kept.');
     }
 
     // A request left on screen for a while is rebuilt first so its expiration is fresh
@@ -642,16 +735,20 @@
 
     // ── Events ──────────────────────────────────────────────────
     $('in-budget').addEventListener('input', recompute);
-    $('in-target').addEventListener('input', recompute);
+    $('in-target').addEventListener('input', () => { state.targetEdited = true; recompute(); });
     $('in-min').addEventListener('input', debounce(recompute, 250));
-    document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', recompute));
+    $('in-min').addEventListener('input', () => {
+      const v = $('in-min').value.trim();
+      if (v && M.parseAmount(v).ok) try { localStorage.setItem(MIN_KEY, v); } catch (_) { /* storage blocked: not kept */ }
+    });
+    document.querySelectorAll('input[name=mode], input[name=tcr]').forEach(r => r.addEventListener('change', recompute));
     $('btn-refresh').addEventListener('click', () => load(true));
     $('btn-login').addEventListener('click', () => B95.login());
 
     $('btn-max').addEventListener('click', () => {
-      const shown = state.positions.filter(p => p.eligible && p.collateral >= readInputs().minCollateral && !state.excluded.has(p.id));
-      const max = M.spendable(state.liquid || 0n, state.opFee || 0n, Math.max(1, shown.length));
-      $('in-budget').value = M.formatUnits(max, M.BTS_PRECISION);
+      const inp = readInputs();
+      const included = state.positions.filter(p => p.eligible && p.collateral >= inp.minCollateral && !state.excluded.has(p.id));
+      $('in-budget').value = M.formatUnits(budgetRoom(included, inp.setTcr).max, M.BTS_PRECISION);
       recompute();
     });
 
@@ -674,6 +771,10 @@
     });
 
     // ── Boot ────────────────────────────────────────────────────
+    try {
+      const saved = localStorage.getItem(MIN_KEY);
+      if (saved && M.parseAmount(saved).ok) $('in-min').value = saved;
+    } catch (_) { /* storage blocked: the default stays */ }
     let lastNodeStatus = null;
     B95.onContext(({ account, node }) => {
       updateNodeStatus(node);

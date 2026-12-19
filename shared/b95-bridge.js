@@ -1,4 +1,4 @@
-// BitShares95 app bridge.
+// BitShares Workstation app bridge.
 // Include from an app page: <script src="../shared/b95-bridge.js"></script>
 //
 // Inside the desktop, apps share its BitShares node connection and logged-in
@@ -54,11 +54,10 @@
   const CHAIN_ID = '4018d7844c78f6a6c41c6a552b898022310fc5dec06da467ee7905a8dad512c8';
   // Public BitShares nodes, tried in order. The desktop uses this same list.
   const NODE_URLS = Object.freeze([
-    'wss://node.xbts.io/ws',
     'wss://api.bts.mobi/ws',
     'wss://dex.iobanker.com/ws',
-    'wss://public.xbts.io/ws',
-    'wss://cloud.xbts.io/ws'
+    'wss://api.dex.trading/',
+    'wss://api.bitshares.dev/ws'
   ]);
   let ownSocket = null;
   let ownConnecting = null;
