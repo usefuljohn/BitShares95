@@ -71,8 +71,8 @@ The site sends a strict security policy, and every app runs on the same origin a
 desktop. Apps on the main site must follow these rules:
 
 - **No outside scripts or stylesheets.** Ship everything in your folder.
-- **No `https:` requests by default.** Only `wss:` node connections are allowed, plus the
-  BTWTY.BTC gateway at `https://btc.bitshares95.com`. If your app needs an API, say which host and why in your pull request.
+- **No `https:` requests by default.** Only `wss:` node connections are allowed. If your app
+  needs an API, say which host and why in your pull request.
 - **Read-only node calls.** Through the desktop, `B95.rpc` allows only `get_`, `lookup_` and
   `list_` methods on the database and history APIs.
 - **Transactions go through BeetVault only.** Never ask for a key, password or seed phrase.

@@ -18,7 +18,6 @@ that opens in its own window on the desktop.
 | FlashCascade | Credit-deal builders in one transaction: XRP and BTC shorts, LP cascades, refinancing, smartcoin mints, and the flash funds they use |
 | CreditFlow | Credit offer TVL and collateral dashboard |
 | ioBanker Gateway | IOB.XRP / IOB.XLM deposit addresses with your memo and balances |
-| BTWTY.BTC Gateway | BTC reserves, your BTC deposit address and the withdrawal memo |
 | ioBanker LP PPS | Fee yield per LP share for the ioBanker pools |
 | Transfer | Asset transfer builder |
 | Margin Guard | Your BTS-backed margin positions, with top-ups that add collateral only |
@@ -34,7 +33,7 @@ that opens in its own window on the desktop.
   request as a `.json` file and upload it in BeetVault, or open it as a `rawbeetvault://`
   deeplink. BeetVault shows the transaction and signs it.
 - **Static files only.** There is no backend. Your browser talks to BitShares nodes directly
-  over `wss://`, and BTWTY.BTC Gateway reads the gateway's public API at `https://btc.bitshares95.com`. Logins and window layouts are saved in your own browser.
+  over `wss://`. Logins and window layouts are saved in your own browser.
 
 ## Run it yourself
 

@@ -120,18 +120,6 @@ const ICONS = {
     <rect x="6" y="24" width="16" height="2.5" fill="#338CED"/>
     <rect x="22.5" y="24" width="3.5" height="2.5" fill="#E76624"/>
   </svg>`,
-  btcgateway: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-    <rect x="2" y="2" width="28" height="28" rx="2" fill="#0F172A" stroke="#000" stroke-width="1.5"/>
-    <circle cx="10" cy="11.5" r="6" fill="#F7931A" stroke="#000" stroke-width="0.75"/>
-    <text x="10" y="14.6" font-size="8.5" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">₿</text>
-    <path d="M17.5 9.5L22.5 6l5 3.5z" fill="#88C0D0" stroke="#000" stroke-width="0.5"/>
-    <rect x="18.5" y="10.5" width="1.8" height="5" fill="#D8DEE9"/>
-    <rect x="21.6" y="10.5" width="1.8" height="5" fill="#D8DEE9"/>
-    <rect x="24.7" y="10.5" width="1.8" height="5" fill="#D8DEE9"/>
-    <rect x="17.5" y="15.5" width="10" height="1.5" fill="#88C0D0"/>
-    <path d="M6 21.5h18M21 19.5l3 2-3 2" stroke="#00FF88" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-    <path d="M26 26.5H8M11 24.5l-3 2 3 2" stroke="#FACC15" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-  </svg>`,
   iobpps: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
     <rect x="2" y="2" width="28" height="28" rx="2" fill="#0C1424" stroke="#000" stroke-width="1.5"/>
     <polyline points="5,22 12,16 18,19 27,9" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -201,9 +189,6 @@ const APPS = [
   { id: 'gateway', title: 'ioBanker Gateway', windowTitle: 'ioBanker Gateway - XRP & XLM Deposit Bridge', emoji: '🌉',
     icon: ICONS.gateway, src: 'gateway/index.html', size: [880, 640], menu: 'portfolio',
     status: ['gateway/index.html', 'IOB.XRP · IOB.XLM Deposit Tags'], public: true },
-  { id: 'btcgateway', title: 'BTWTY.BTC Gateway', windowTitle: 'BTWTY.BTC Gateway - Bitcoin Reserves, Deposits & Withdrawals', emoji: '₿',
-    icon: ICONS.btcgateway, src: 'btc-gateway/index.html', size: [880, 680], menu: 'portfolio',
-    status: ['btc-gateway/index.html', 'BTWTY.BTC Reserves · BTC Deposit Address · Withdrawal Memo'], public: true },
   { id: 'btssupply', title: 'BTS Supply', windowTitle: 'BTS Supply - Reserve Pool & Top Holders', emoji: '🧮',
     icon: ICONS.btssupply, src: 'bts-supply/index.html', size: [960, 680], menu: 'portfolio',
     status: ['bts-supply/index.html', 'Max · Circulating · Reserve · Held by exchanges · Rich list'], public: true },
