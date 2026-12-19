@@ -197,7 +197,7 @@ const APPS = [
     status: ['lp-router/index.html', 'Compound AMM Swaps across Hubs'], public: true },
   { id: 'pooltool', title: 'PoolTool', windowTitle: 'PoolTool - LP vs Order Book Depth', emoji: '📐',
     icon: ICONS.pooltool, src: 'pool-tool/index.html', size: [840, 800], menu: 'pools',
-    status: ['pool-tool/index.html', 'Pool vs Order Book · TWENTIX · USDT · XRP · XLM · BTC · Ops 1/61/63'], public: true },
+    status: ['pool-tool/index.html', 'Pool vs Order Book · TWENTIX · XRP · XLM · BTC · Ops 1/61/63'], public: true },
   { id: 'gateway', title: 'ioBanker Gateway', windowTitle: 'ioBanker Gateway - XRP & XLM Deposit Bridge', emoji: '🌉',
     icon: ICONS.gateway, src: 'gateway/index.html', size: [880, 640], menu: 'portfolio',
     status: ['gateway/index.html', 'IOB.XRP · IOB.XLM Deposit Tags'], public: true },
