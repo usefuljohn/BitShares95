@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="shared/fonts.css">
-  <title>DaoStreet Workstation</title>
+  <title>BitShares95</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%232e3440' stroke='%2388c0d0' stroke-width='2'/%3E%3Cpath d='M10 20l6-9 6 9z' fill='none' stroke='%23eceff4' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='11' r='2.4' fill='%2388c0d0'/%3E%3Ccircle cx='10' cy='20' r='2.4' fill='%23a3be8c'/%3E%3Ccircle cx='22' cy='20' r='2.4' fill='%23ebcb8b'/%3E%3C/svg%3E">
   <style>
     /* Palette after Nord (MIT, arcticicestudio). Fonts are open (OFL/Apache) when
@@ -374,6 +374,27 @@
     }
     .brand-name span:not(.exec-pill) {
       color: var(--accent);
+    }
+    .brand-name:empty {
+      display: none;
+    }
+    /* Text wordmark: "BitShares" in the panel's text colour, "95" in the accent */
+    .brand-wordmark {
+      font-family: var(--font-ui);
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .brand-wordmark span {
+      color: var(--accent);
+    }
+    .brand-wordmark.small {
+      font-size: 22px;
+    }
+    body.executive-mode .brand-wordmark span {
+      color: #ebcb8b;
     }
     .brand-meta {
       font-size: 12px;
@@ -983,7 +1004,7 @@
   <div id="mac-login-overlay" class="mac-login-overlay hidden">
     <div class="mac-dialog" role="dialog" aria-modal="true" aria-labelledby="mac-dialog-title">
       <div class="mac-titlebar">
-        <span class="mac-title-plate" id="mac-dialog-title">Welcome to DaoStreet OS</span>
+        <span class="mac-title-plate" id="mac-dialog-title">Welcome to BitShares95</span>
       </div>
       <div class="mac-dialog-body">
         <div class="mac-banner">
@@ -991,7 +1012,7 @@
             <use href="#logo"/>
           </svg>
           <div>
-            <div class="mac-banner-title">DaoStreet Workstation</div>
+            <div class="mac-banner-title">BitShares95</div>
             <div class="mac-banner-sub">Log in with your BitShares account or proceed as Guest.</div>
           </div>
         </div>
@@ -1037,8 +1058,8 @@
       <button class="title-btn" id="btn-close-brand" title="Hide (app menu &gt; Show Desktop Panel brings it back)" aria-label="Hide panel">–</button>
     </div>
     <div class="brand-body">
-      <img class="brand-logo" src="daostreet-logo.webp" alt="daostreet" style="width: 170px; height: auto; max-height: 40px; object-fit: contain;">
-      <div class="brand-name"><span>Workstation</span></div>
+      <div class="brand-wordmark">BitShares<span>95</span></div>
+      <div class="brand-name"></div>
       <div class="brand-meta">
         <div style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 26px;">
           <span>Account: <strong id="brand-account">Not logged in</strong></span>
@@ -1145,9 +1166,8 @@
   <template id="tpl-about">
     <div class="dialog-body">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <img class="brand-logo" src="daostreet-logo.webp" alt="daostreet" style="width: 120px; height: auto; max-height: 28px; object-fit: contain;">
-        <div class="brand-name"><span>Workstation</span>
-          <span class="hint" style="font-weight: normal;" id="about-version"></span></div>
+        <div class="brand-wordmark small">BitShares<span>95</span></div>
+        <span class="hint" id="about-version"></span>
       </div>
       <div>A desktop for BitShares DEX tools. Each app runs in its own window and shares the desktop's node connection and account.</div>
       <div>Transactions are never signed here: apps prepare them, and you review and sign in BeetVault.</div>
@@ -2538,12 +2558,12 @@
       const brandEl = document.querySelector('.brand-name');
       if (brandEl) {
         brandEl.innerHTML = exec
-          ? `<span>Executive</span> Workstation <span class="exec-pill">EXEC</span>`
-          : `<span>Workstation</span>`;
+          ? `<span>Executive</span> <span class="exec-pill">EXEC</span>`
+          : '';
       }
-      document.title = exec ? `DaoStreet Executive Workstation` : DESKTOP_NAME;
+      document.title = exec ? `BitShares95 Executive` : DESKTOP_NAME;
       document.querySelectorAll('.desktop-name').forEach(n => {
-        n.textContent = exec ? `DaoStreet Executive` : DESKTOP_NAME;
+        n.textContent = exec ? `BitShares95 Executive` : DESKTOP_NAME;
       });
 
       if (document.getElementById('start-menu').classList.contains('open')) {

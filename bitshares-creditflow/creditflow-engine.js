@@ -1,5 +1,5 @@
 /**
- * DaoStreet CreditFlow Engine (shared, zero dependency)
+ * BitShares95 CreditFlow Engine (shared, zero dependency)
  *
  * The single source of truth for BitShares credit-offer valuation. Loaded by
  * offers.html and credit-3d via <script src>, and by Node tools via require().

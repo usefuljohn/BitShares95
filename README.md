@@ -15,6 +15,7 @@ that opens in its own window on the desktop.
 | LP Router | 1- to 3-hop AMM routes across pools, built as one transaction |
 | PoolTool | One pool against its own order book: depth chart, market vs pool vs hybrid quotes, and LP deposits |
 | Gateway Board | Pool price boards (XRP·USDT, XRP·BTC, BTC·XAUT) with a buy / sell terminal |
+| FlashCascade | Credit-deal builders in one transaction: XRP and BTC shorts, LP cascades, refinancing, smartcoin mints, and the flash funds they use |
 | CreditFlow | Credit offer TVL and collateral dashboard |
 | ioBanker Gateway | IOB.XRP / IOB.XLM deposit addresses with your memo and balances |
 | BTWTY.BTC Gateway | BTC reserves, your BTC deposit address and the withdrawal memo |

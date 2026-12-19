@@ -7,10 +7,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="DaoStreet">
+  <meta name="apple-mobile-web-app-title" content="BitShares95">
   <link rel="stylesheet" href="shared/fonts.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%232e3440' stroke='%2388c0d0' stroke-width='2'/%3E%3Cpath d='M10 20l6-9 6 9z' fill='none' stroke='%23eceff4' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='11' r='2.4' fill='%2388c0d0'/%3E%3Ccircle cx='10' cy='20' r='2.4' fill='%23a3be8c'/%3E%3Ccircle cx='22' cy='20' r='2.4' fill='%23ebcb8b'/%3E%3C/svg%3E">
-  <title>DaoStreet Workstation</title>
+  <title>BitShares95</title>
   <style>
     /* The desktop's palette (after Nord, MIT, arcticicestudio), laid out for phones: 17px body text,
        44px touch targets, inputs at 17px so iOS doesn't zoom in on focus, and the notch and home bar
@@ -371,7 +371,7 @@
         </button>
         <button type="button" class="pill account-pill" id="btn-account"><span class="label" id="account-label">Log in</span></button>
       </div>
-      <h1 class="large-title">DaoStreet</h1>
+      <h1 class="large-title">BitShares95</h1>
       <p class="home-sub"><span id="home-sub">Workstation</span><span id="home-exec" class="exec-pill hidden">EXEC</span></p>
 
       <section id="open-section" class="hidden" aria-label="Open apps">
@@ -408,7 +408,7 @@
     <div class="sheet-logo">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="#2e3440" stroke="#88c0d0" stroke-width="1.6"/><path d="M10 20l6-9 6 9z" fill="none" stroke="#eceff4" stroke-width="1.4" stroke-linejoin="round"/><circle cx="16" cy="11" r="2.4" fill="#88c0d0"/><circle cx="10" cy="20" r="2.4" fill="#a3be8c"/><circle cx="22" cy="20" r="2.4" fill="#ebcb8b"/></svg>
       <div>
-        <h2 id="login-title">DaoStreet Workstation</h2>
+        <h2 id="login-title">BitShares95</h2>
         <p class="lead">Log in with your BitShares account name, or continue as a guest.</p>
       </div>
     </div>
@@ -475,7 +475,7 @@
   <script src="shared/apps.js"></script>
   <script>
     'use strict';
-    // DaoStreet Workstation for phones: the desktop's apps (shared/apps.js), login, Executive tier,
+    // BitShares95 for phones: the desktop's apps (shared/apps.js), login, Executive tier,
     // node connection and app bridge, laid out for a touch screen. The app list opens one app at a
     // time full screen; up to MAX_OPEN stay loaded behind it.
     //
@@ -876,7 +876,7 @@
     // After any change of account or tier: close apps this tier can't use, then redraw
     function syncTier() {
       frames.forEach(({ app }, id) => { if (!appAvailable(app)) closeApp(id); });
-      document.title = isExecutive() ? 'DaoStreet Executive Workstation' : DESKTOP_NAME;
+      document.title = isExecutive() ? 'BitShares95 Executive' : DESKTOP_NAME;
       renderAccount();
       renderHome();
       broadcastContext();

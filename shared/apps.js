@@ -1,11 +1,11 @@
-// DaoStreet Workstation app registry and tier settings, shared by the desktop (index.html) and the
+// BitShares95 app registry and tier settings, shared by the desktop (index.html) and the
 // phone page (mobile.html). Load it before either page's own script; it only declares constants.
 //
 // build_public.py rewrites this file for the public copy: it keeps only the APPS entries marked
 // `public: true` (and their icons) and cuts the personal-only blocks (Executive whitelist names and
 // the token gate's password hash).
 
-const DESKTOP_NAME = 'DaoStreet Workstation';
+const DESKTOP_NAME = 'BitShares95';
 const DESKTOP_VERSION = '1.1';
 
 // =========================================================================
@@ -69,6 +69,13 @@ const ICONS = {
     <rect x="22" y="13" width="3" height="9" fill="#94A3B8" stroke="#000" stroke-width="0.75"/>
     <rect x="4" y="22" width="24" height="3" fill="#E2E8F0" stroke="#000" stroke-width="1"/>
     <circle cx="16" cy="9.5" r="1.5" fill="#38BDF8"/>
+  </svg>`,
+  flash: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
+    <rect x="2" y="2" width="28" height="28" rx="2" fill="#111827" stroke="#000" stroke-width="1.5"/>
+    <rect x="5" y="20" width="5" height="7" fill="#F97316"/>
+    <rect x="11" y="16" width="5" height="11" fill="#FB923C"/>
+    <rect x="17" y="12" width="5" height="15" fill="#FDBA74"/>
+    <path d="M21 3l-8 12h5l-3 10 10-14h-5l3-8z" fill="#FACC15" stroke="#000" stroke-width="1"/>
   </svg>`,
   clilite: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
     <rect x="2" y="3" width="28" height="26" rx="2" fill="#111827" stroke="#000" stroke-width="1.5"/>
@@ -164,13 +171,16 @@ const ICONS = {
 };
 
 const APPS = [
+  { id: 'flash', title: 'FlashCascade', windowTitle: 'FlashCascade - Unified Leverage & Credit Deal Suite', emoji: '⚡',
+    icon: ICONS.flash, src: 'flash-cascade/index.html', size: [1000, 680], menu: 'builders',
+    status: ['flash-cascade/index.html', 'XRP & BTC Shorts · Cascade (XRP · BTC · USDT · XLM LP) · Refinance · Twentix · MPA · USDC · XAUT · Flash Funds'], public: true },
   { id: 'microdex', title: 'microDEX', windowTitle: 'microDEX v1.1.0 - Retro BitShares DEX Terminal', emoji: '📊',
     icon: ICONS.microdex, src: 'microdex-retro/index.html', size: [880, 580], menu: 'pools',
     status: ['microdex-retro/index.html', 'Retro DEX Terminal'], public: true },
   { id: 'pools', title: 'Pools Tracker', windowTitle: 'BitShares Pools TVL & Beet Tracker', emoji: '🌊',
     icon: ICONS.pools, src: 'beet-pools-tracker/index.html', size: [880, 580], menu: 'pools',
     status: ['beet-pools-tracker/index.html', 'Liquidity Pool TVL & Swaps'], public: true },
-  { id: 'creditflow', title: 'CreditFlow', windowTitle: 'DaoStreet CreditFlow - Global TVL & Collateral Tracker', emoji: '🏦',
+  { id: 'creditflow', title: 'CreditFlow', windowTitle: 'BitShares95 CreditFlow - Global TVL & Collateral Tracker', emoji: '🏦',
     icon: ICONS.creditflow, src: 'bitshares-creditflow/index.html', size: [960, 620], menu: 'credit',
     status: ['bitshares-creditflow/index.html', 'Credit Offers & Collateral'], public: true },
   { id: 'marginguard', title: 'Margin Guard', windowTitle: 'Margin Guard - Collateral Top-Up for Your Margin Positions (Op 3)', emoji: '🛡',

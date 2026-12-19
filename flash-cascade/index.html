@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="../shared/fonts.css">
+    <title>FlashCascade Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="../shared/phone.css">
+</head>
+<body>
+    <div class="glow-container"></div>
+    <div class="app-container">
+        <header>
+            <div class="logo"><span class="logo-accent">//</span> FlashCascade <span class="subtitle">Dashboard</span></div>
+            <form class="account-bar" id="account-form">
+                <input type="text" id="account-input" placeholder="Account name or 1.2.x" aria-label="BitShares account name or ID" autocomplete="off">
+                <button type="submit" id="btn-load" class="btn-primary">Load</button>
+                <button type="button" id="btn-refresh" class="btn-secondary" title="Reload chain data">Refresh</button>
+            </form>
+            <div class="node-status"><span class="status-indicator" id="status-dot"></span><span id="status-text">DISCONNECTED</span></div>
+        </header>
+        <nav class="nav-links" role="tablist">
+            <button type="button" class="nav-link" role="tab" data-tab="xrp">XRP</button>
+            <button type="button" class="nav-link" role="tab" data-tab="btc">BTC</button>
+            <button type="button" class="nav-link" role="tab" data-tab="cascade">Cascade</button>
+            <button type="button" class="nav-link" role="tab" data-tab="refinance">Refinance <span class="tab-badge hidden" id="tab-badge-refinance"></span></button>
+            <button type="button" class="nav-link" role="tab" data-tab="twentix">Twentix</button>
+            <button type="button" class="nav-link" role="tab" data-tab="mpa">MPA</button>
+            <button type="button" class="nav-link" role="tab" data-tab="usdc">USDC</button>
+            <button type="button" class="nav-link" role="tab" data-tab="xaut">XAUT</button>
+            <button type="button" class="nav-link" role="tab" data-tab="markets">Flash Funds</button>
+            <button type="button" class="nav-link nav-more hidden" id="tab-inactive-toggle"></button>
+        </nav>
+        <div class="input-hint hidden" id="account-summary"></div>
+        <div class="remedy-banner remedy-warn hidden" id="shell-error"></div>
+        <!-- ==================== Cascade ==================== -->
+        <main class="grid-layout hidden" id="panel-cascade" data-panel="cascade">
+            <section class="card">
+                <div class="card-header"><h2>Leverage Cascade</h2></div>
+                <div class="card-body">
+                    <label class="section-label">Borrow Asset</label>
+                    <div class="asset-toggle-group">
+                        <button type="button" class="asset-btn active" data-asset="USDT"><span class="asset-icon">💵</span> USDT</button>
+                        <button type="button" class="asset-btn" data-asset="USDC"><span class="asset-icon">🔷</span> USDC</button>
+                        <button type="button" class="asset-btn" data-asset="EUR"><span class="asset-icon">💶</span> bitEUR</button>
+                    </div>
+                    <div class="input-group divider-top">
+                        <label for="cascade-swap-cap" id="cascade-label-swap-cap">Target Borrow Amount (USDT)</label>
+                        <input type="number" id="cascade-swap-cap" value="40" step="1" min="1">
+                        <span class="input-hint">Largest deal to borrow from the credit offer.</span>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">Collateral Strategy</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card" data-mode="lp" data-lp="1.3.6032"><div class="card-title">💧 XRP LP Staking</div><div class="card-desc">Pledges IOB.BTSXRP shares (pool 1.19.133); mints them from BTS + IOB.XRP, buying the IOB.XRP with BTS when asked.</div></div>
+                            <div class="strategy-card" data-mode="lp" data-lp="1.3.6638"><div class="card-title">🌊 BTC LP Staking</div><div class="card-desc">Pledges BTC/BTS LP shares (pool 1.19.539); mints them from held BTC + BTS when needed.</div></div>
+                            <div class="strategy-card" data-mode="lp" data-lp="1.3.5918"><div class="card-title">🌊 USDT LP Staking</div><div class="card-desc">Pledges BTS/USDT LP shares (pool 1.19.48); mints them from held BTS + USDT when needed.</div></div>
+                            <div class="strategy-card" data-mode="lp" data-lp="1.3.6445"><div class="card-title">✨ XLM LP Staking</div><div class="card-desc">Pledges IOB.BTSXLM shares (pool 1.19.399); mints them from BTS + IOB.XLM, buying the IOB.XLM with BTS when asked.</div></div>
+                            <div class="strategy-card" data-mode="lp" data-lp="1.3.5773"><div class="card-title">🌀 TWENTIX LP Staking</div><div class="card-desc">Pledges TWENTIX.BTSPOOL shares (pool 1.19.0); mints them from BTS + TWENTIX. The bitEUR offer accepts these.</div></div>
+                            <div class="strategy-card active" data-mode="direct-bts"><span class="card-badge">Default</span><div class="card-title">Single-Asset BTS</div><div class="card-desc">Pledges BTS directly, flash-borrowing it when held BTS is short.</div></div>
+                            <div class="strategy-card" data-mode="direct-btc"><div class="card-title">Single-Asset BTC</div><div class="card-desc">Pledges held BTWTY.BTC directly.</div></div>
+                        </div>
+                    </div>
+                    <details class="advanced-accordion divider-top">
+                        <summary class="advanced-summary">Advanced Overrides</summary>
+                        <div class="checkbox-container">
+                            <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="cascade-force-flash" checked><span class="custom-checkbox"></span><span class="label-text">Force BTS Flash Loan</span></label><div class="checkbox-hint" id="cascade-hint-flash"></div></div>
+                            <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="cascade-buy-pair" checked><span class="custom-checkbox"></span><span class="label-text">Buy Missing Pair Asset with BTS</span></label><div class="checkbox-hint" id="cascade-hint-buy-pair"></div></div>
+                            <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="cascade-bootstrap"><span class="custom-checkbox"></span><span class="label-text">Force Fresh LP Minting</span></label><div class="checkbox-hint" id="cascade-hint-bootstrap"></div></div>
+                        </div>
+                    </details>
+                    <div class="hidden divider-top" id="cascade-balances"><h3>Balances</h3><div class="stats-grid" id="cascade-balance-grid"></div></div>
+                    <div class="divider-top"><h3>Market</h3><div class="market-details" id="cascade-market"></div></div>
+                    <details class="faq-accordion divider-top">
+                        <summary class="faq-summary">❓ How the cascade works</summary>
+                        <div class="faq-content">
+                            <div class="faq-item"><h4>LP Staking</h4><p>Pledges held LP shares to borrow USDT/USDC, then swaps it to BTS. With no shares held (or Force Fresh LP Minting), it first deposits BTS plus the pool's other asset (BTC in 1.19.539, USDT in 1.19.48, IOB.XRP in 1.19.133, IOB.XLM in 1.19.399) to mint them, flash-borrowing the BTS side when held BTS is short, and repays the flash loan in the same transaction.</p></div>
+                            <div class="faq-item"><h4>Buying the pair asset</h4><p>With Buy Missing Pair Asset on, a shortfall of the pool's other asset is bought with BTS in that same pool first (sized so even 1% worse than expected still covers it), and only the guaranteed amount is deposited. Anything extra stays in your wallet. IOB.XRP and IOB.XLM are ioBanker's gateway assets; the ioBanker Gateway app deposits real XRP / XLM as them.</p></div>
+                            <div class="faq-item"><h4>Single-Asset BTS / BTC</h4><p>Pledges BTS or BTWTY.BTC directly. For BTS the simulator picks the largest whole-unit borrow your wallet can carry, flash-borrowing the collateral and covering the repayment gap from held BTS.</p></div>
+                            <div class="faq-item"><h4>bitEUR</h4><p>Borrows bitEUR from offer 1.21.674 (against BTS, BTWTY.BTC or TWENTIX.BTSPOOL) and sells it for BTS in pool 1.19.59, paying bitEUR's 0.12% taker fee. While the offer is disabled the plan is shown as a dry run that can't be signed.</p></div>
+                            <div class="faq-item"><h4>USDC</h4><p>Borrowed USDC is swapped to USDT in pool 1.19.211, then to BTS in pool 1.19.48. Held USDT cushions the first hop's slippage; without it the second hop sells only the guaranteed minimum.</p></div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="cascade-badge">Awaiting account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="cascade-placeholder"><p>Load an account above to simulate a cascade.</p></div>
+                    <div class="hidden flex-col" id="cascade-results">
+                        <div class="diagnostic-panel hidden" id="cascade-diag"></div>
+                        <div class="status-summary card-accent" id="cascade-summary"></div>
+                        <div id="cascade-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== Refinance ==================== -->
+        <div class="hidden flex-col" id="panel-refinance" data-panel="refinance">
+            <main class="grid-layout">
+                <section class="card">
+                    <div class="card-header"><h2>Refinance Setup</h2></div>
+                    <div class="card-body">
+                        <div class="placeholder-msg" id="refinance-deals-placeholder"><p>Load an account above to see its credit deals.</p></div>
+                        <div class="hidden" id="refinance-setup">
+                            <div class="rf-fields">
+                                <label for="refinance-collateral">Collateral for New Borrows</label>
+                                <select id="refinance-collateral" class="rf-select"></select>
+                                <label class="rf-check"><input type="checkbox" id="refinance-opt-flash" checked><span>Flash-loan bridge for BTS collateral gaps</span></label>
+                                <div class="input-hint" id="refinance-flash-hint"></div>
+                                <details class="advanced-accordion">
+                                    <summary class="advanced-summary">Advanced</summary>
+                                    <label class="rf-check"><input type="checkbox" id="refinance-opt-keep-order"><span>Keep order (don't schedule cash-repayable deals first)</span></label>
+                                    <label class="rf-check"><input type="checkbox" id="refinance-opt-strict-cap"><span>Strict capacity (ignore in-flight offer refills)</span></label>
+                                </details>
+                            </div>
+                            <div class="divider-top"><h3>Wallet</h3><div class="stats-grid" id="refinance-wallet-stats"></div></div>
+                        </div>
+                    </div>
+                </section>
+                <section class="card">
+                    <div class="card-header"><h2>Active Deals</h2><span class="badge" id="refinance-deal-badge">No account</span></div>
+                    <div class="card-body flex-col">
+                        <div class="hidden flex-col" id="refinance-deals-section">
+                            <div class="rf-presets" id="refinance-presets"></div>
+                            <div class="debt-summary-bar">
+                                <div class="debt-summary-item"><span class="debt-summary-label">Selected</span><strong class="debt-summary-value" id="refinance-sel-count">0</strong></div>
+                                <div class="debt-summary-item rf-grow"><span class="debt-summary-label">Selected Debt</span><strong class="debt-summary-value" id="refinance-sel-debt">-</strong></div>
+                            </div>
+                            <div class="table-container rf-deals-scroll">
+                                <table class="refinance-table">
+                                    <thead><tr><th><input type="checkbox" id="refinance-select-all" aria-label="Select all deals"></th><th>Deal</th><th>Debt</th><th>Collateral</th><th>Maturity</th><th>Fee</th></tr></thead>
+                                    <tbody id="refinance-deals-tbody"></tbody>
+                                </table>
+                            </div>
+                            <div class="input-hint">Sorted by maturity. Fees are a flat charge per deal, so refinancing just before maturity is cheapest.</div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+            <section class="card" id="refinance-results-card">
+                <div class="card-header"><h2>Pre-Flight &amp; Bundle</h2><span class="badge" id="refinance-result-badge">Awaiting selection</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="refinance-results-placeholder"><p>Select deals (or use a preset) to simulate the chained refinance.</p></div>
+                    <div class="hidden flex-col" id="refinance-results-section">
+                        <div class="table-container">
+                            <table class="refinance-table">
+                                <thead><tr><th>#</th><th>Deal</th><th>Repay Needed</th><th>Borrow Needed</th><th>Route</th><th>Status</th><th>Offer Cap After / Reason</th></tr></thead>
+                                <tbody id="refinance-preflight-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="input-hint">Rows are in execution order. Deals that don't fit are skipped instead of failing the whole transaction.</div>
+                        <div class="remedy-banner remedy-warn hidden" id="refinance-fee-warning"></div>
+                        <div id="refinance-bundle">
+                            <div class="divider"></div>
+                            <h3>Transaction Summary</h3>
+                            <div class="market-details" id="refinance-summary-rows"></div>
+                            <div class="divider"></div>
+                            <div id="refinance-bundle-ops"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <!-- ==================== Twentix ==================== -->
+        <main class="grid-layout twentix-theme hidden" id="panel-twentix" data-panel="twentix">
+            <section class="card">
+                <div class="card-header"><h2>TWENTIX Cascade</h2></div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <label for="twentix-swap-cap">Target Borrow Amount (USDC)</label>
+                        <input type="number" id="twentix-swap-cap" value="40" step="1" min="1">
+                        <span class="input-hint">Largest deal to borrow from credit offer 1.21.533.</span>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">Collateral Strategy</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card active" data-mode="lp"><div class="card-title">🌊 TWENTIX/USDC LP Staking</div><div class="card-desc">Pledges TWENTIX.XUSDCLP shares (pool 1.19.248); mints them from held TWENTIX + USDC when needed.</div></div>
+                        </div>
+                    </div>
+                    <div class="checkbox-container divider-top">
+                        <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="twentix-force-bootstrap"><span class="custom-checkbox"></span><span class="label-text">Force Fresh LP Minting</span></label><div class="checkbox-hint" id="twentix-hint-bootstrap"></div></div>
+                    </div>
+                    <div class="hidden divider-top" id="twentix-balances"><h3>Balances</h3><div class="stats-grid" id="twentix-balance-grid"></div></div>
+                    <div class="divider-top">
+                        <h3>Market</h3>
+                        <div class="stats-grid">
+                            <div class="stat-box"><span class="stat-label">Pool 1.19.248 rate</span><span class="stat-value" id="twentix-pool-rate">--</span></div>
+                            <div class="stat-box"><span class="stat-label">Offer 1.21.533 capacity</span><span class="stat-value" id="twentix-offer-capacity">--</span></div>
+                            <div class="stat-box"><span class="stat-label">LP collateral ratio</span><span class="stat-value" id="twentix-offer-lp-ratio">--</span></div>
+                            <div class="stat-box"><span class="stat-label">TWENTIX collateral ratio</span><span class="stat-value" id="twentix-offer-twx-ratio">--</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="twentix-badge">Awaiting account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="twentix-placeholder"><p>Load an account above to simulate a TWENTIX cascade.</p></div>
+                    <div class="hidden flex-col" id="twentix-results">
+                        <div class="status-summary card-accent" id="twentix-summary"></div>
+                        <div id="twentix-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== USDCascade ==================== -->
+        <main class="grid-layout hidden" id="panel-usdc" data-panel="usdc">
+            <section class="card">
+                <div class="card-header"><h2>Credit Deal &amp; Swap Setup</h2></div>
+                <div class="card-body flex-col">
+                    <div class="input-group">
+                        <label for="usdc-in-borrow">XBTSX.USDT to Borrow (Offer 1.21.542)</label>
+                        <div class="input-row">
+                            <input type="number" id="usdc-in-borrow" step="0.000001" min="1.500000" placeholder="e.g. 25.000000">
+                        </div>
+                        <div class="range-slider-row">
+                            <input type="range" class="range-slider" id="usdc-in-borrow-slider" step="0.000001" min="1.5" max="35" value="1.5">
+                        </div>
+                        <div class="presets-container">
+                            <button type="button" class="btn-chip" id="usdc-btn-preset-min">Min (1.5 USDT)</button>
+                            <button type="button" class="btn-chip" id="usdc-btn-preset-25">25%</button>
+                            <button type="button" class="btn-chip" id="usdc-btn-preset-50">50%</button>
+                            <button type="button" class="btn-chip" id="usdc-btn-preset-75">75%</button>
+                            <button type="button" class="btn-chip btn-gold" id="usdc-btn-preset-max" title="Fund full available offer balance">★ Max Offer (Full Balance)</button>
+                            <button type="button" class="btn-chip" id="usdc-btn-preset-affordable" title="Max borrow affordable with wallet collateral balance">Max Affordable</button>
+                        </div>
+                        <span class="input-hint" id="usdc-hint-borrow">Required collateral calculated live based on selected collateral asset.</span>
+                    </div>
+                    <div class="divider-top input-group">
+                        <label for="usdc-select-collateral">Pledged Collateral Asset</label>
+                        <select id="usdc-select-collateral" class="select-custom">
+                            <option value="1.3.0">BTS (1.3.0)</option>
+                        </select>
+                    </div>
+                    <div class="divider-top input-group">
+                        <label for="usdc-select-slippage">Swap Slippage Limit</label>
+                        <select id="usdc-select-slippage" class="select-custom">
+                            <option value="5">0.5% Slippage</option>
+                            <option value="10" selected>1.0% Slippage (Default)</option>
+                            <option value="20">2.0% Slippage</option>
+                            <option value="50">5.0% Slippage</option>
+                        </select>
+                    </div>
+                    <div class="hidden divider-top" id="usdc-balances">
+                        <h3>Wallet Balances</h3>
+                        <div class="stats-grid" id="usdc-balance-grid"></div>
+                    </div>
+                    <div class="divider-top">
+                        <h3>Offer &amp; Market Telemetry</h3>
+                        <div class="market-details" id="usdc-market"></div>
+                    </div>
+                    <details class="faq-accordion divider-top">
+                        <summary class="faq-summary">❓ How USDCascade works</summary>
+                        <div class="faq-content">
+                            <div class="faq-item">
+                                <h4>Two-Operation Bundle</h4>
+                                <p>1) CreditBorrow (Op 72): Accepts Credit Offer 1.21.542 to borrow USDT.<br>
+                                2) PoolSwap (Op 63): Swaps USDT for USDC in Pool 1.19.211 within the exact same block.</p>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="usdc-badge">Awaiting Account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="usdc-placeholder"><p>Load an account above to configure a USDCascade bundle.</p></div>
+                    <div class="hidden flex-col" id="usdc-results">
+                        <div class="status-summary card-accent" id="usdc-summary"></div>
+                        <div id="usdc-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== XAUT ==================== -->
+        <main class="grid-layout hidden" id="panel-xaut" data-panel="xaut">
+            <section class="card">
+                <div class="card-header"><h2>XAUT Short</h2><span class="badge">Offer 1.21.672</span></div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <label for="xaut-borrow">XBTSX.XAUT to borrow</label>
+                        <input type="number" id="xaut-borrow" step="0.000001" min="0">
+                        <div class="range-slider-row"><input type="range" class="range-slider" id="xaut-borrow-slider" step="0.000001" min="0" max="1" value="0"></div>
+                        <div class="presets-container">
+                            <button type="button" class="btn-chip" data-preset="min" id="xaut-preset-min">Min</button>
+                            <button type="button" class="btn-chip" data-preset="0.25">25%</button>
+                            <button type="button" class="btn-chip" data-preset="0.5">50%</button>
+                            <button type="button" class="btn-chip" data-preset="0.75">75%</button>
+                            <button type="button" class="btn-chip" data-preset="1" title="The offer's full balance">Max Offer</button>
+                            <button type="button" class="btn-chip btn-gold" data-preset="impact" id="xaut-preset-impact" title="Largest borrow whose loss on pool 1.19.473 stays within the price impact limit">★ Auto-size to limit</button>
+                        </div>
+                        <span class="input-hint" id="xaut-hint-borrow">Load an account to read the offer.</span>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">BTS Collateral</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card active" data-mode="auto"><span class="card-badge">Default</span><div class="card-title">⚖️ Auto</div><div class="card-desc">Liquid BTS when the wallet holds the collateral plus 100 BTS, otherwise a flash loan.</div></div>
+                            <div class="strategy-card" data-mode="liquid"><div class="card-title">🪙 Liquid BTS</div><div class="card-desc">Pledges wallet BTS. The swaps' BTS lands in your balance.</div></div>
+                            <div class="strategy-card" data-mode="flash"><div class="card-title">⚡ Flash BTS</div><div class="card-desc">Flash-borrows the collateral; the swaps' BTS repays it and the wallet covers the gap.</div></div>
+                        </div>
+                    </div>
+                    <details class="advanced-accordion divider-top">
+                        <summary class="advanced-summary">Advanced Overrides</summary>
+                        <div class="flex-col">
+                            <div class="input-group">
+                                <label for="xaut-slippage">Swap slippage limit (each hop)</label>
+                                <select id="xaut-slippage" class="select-custom">
+                                    <option value="50">0.5%</option><option value="100" selected>1.0% (default)</option><option value="200">2.0%</option><option value="500">5.0%</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label for="xaut-impact">Price impact limit on pool 1.19.473</label>
+                                <select id="xaut-impact" class="select-custom">
+                                    <option value="200">2%</option><option value="300">3%</option><option value="500" selected>5% (default)</option><option value="1000">10%</option><option value="2000">20%</option>
+                                </select>
+                                <span class="input-hint">Above the limit the plan still builds, with a warning. Auto-size picks the largest borrow within it.</span>
+                            </div>
+                            <div class="input-group">
+                                <label for="xaut-fund">SameT flash fund</label>
+                                <select id="xaut-fund" class="select-custom"><option value="">Auto</option></select>
+                            </div>
+                            <div class="checkbox-container">
+                                <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="xaut-dry-run" checked><span class="custom-checkbox"></span><span class="label-text">Simulate when the offer can't lend</span></label><div class="checkbox-hint">A dry run shows the operations but can't be signed: the chain would reject it.</div></div>
+                            </div>
+                        </div>
+                    </details>
+                    <div class="hidden divider-top" id="xaut-balances"><h3>Balances</h3><div class="stats-grid" id="xaut-balance-grid"></div></div>
+                    <div class="divider-top"><h3>Market</h3><div class="market-details" id="xaut-market"></div></div>
+                    <details class="faq-accordion divider-top">
+                        <summary class="faq-summary">❓ How the XAUT short works</summary>
+                        <div class="faq-content">
+                            <div class="faq-item"><h4>The trade</h4><p>Borrows XBTSX.XAUT from offer 1.21.672 against BTS (50 BTS per 0.00001 XAUT), sells it for XBTSX.USDT in pool 1.19.473, then sells the USDT for BTS in pool 1.19.48, all in one transaction. You owe the XAUT plus the offer's flat fee when the deal ends.</p></div>
+                            <div class="faq-item"><h4>Why the loss is capped</h4><p>If XAUT falls against BTS, buy it back for less than the swaps paid, repay, and get the collateral back. If it rises above the walk-away price, don't repay: the lender keeps the collateral, you keep the swaps' BTS. Either way the most you lose is the BTS locked.</p></div>
+                            <div class="faq-item"><h4>Liquid or flash</h4><p>Both end in the same position. Liquid BTS needs the full collateral in the wallet; a flash loan needs only what the swaps' guaranteed output doesn't repay, for a tiny fund fee.</p></div>
+                            <div class="faq-item"><h4>Pool depth</h4><p>Pool 1.19.473 is shallow, so large borrows lose much of the XAUT's value to price impact. Auto-size keeps the loss within the limit set under Advanced.</p></div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="xaut-badge">Awaiting account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="xaut-placeholder"><p>Load an account above to simulate an XAUT short.</p></div>
+                    <div class="hidden flex-col" id="xaut-results">
+                        <div class="remedy-banner remedy-warn hidden" id="xaut-warning"></div>
+                        <div class="diagnostic-grid" id="xaut-diag"></div>
+                        <div class="status-summary card-accent" id="xaut-summary"></div>
+                        <div class="hidden" id="xaut-position">
+                            <h3>Short position</h3>
+                            <table class="position-table" id="xaut-position-table"></table>
+                            <div class="input-hint" id="xaut-position-note"></div>
+                        </div>
+                        <div id="xaut-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== BTC short (offer 1.21.689, pool 1.19.539) ==================== -->
+        <main class="grid-layout hidden" id="panel-btc" data-panel="btc">
+            <section class="card">
+                <div class="card-header"><h2>BTC Short</h2><span class="badge">Offer 1.21.689</span></div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <label for="btc-borrow">BTWTY.BTC to borrow</label>
+                        <input type="number" id="btc-borrow" step="0.00000001" min="0">
+                        <div class="range-slider-row"><input type="range" class="range-slider" id="btc-borrow-slider" step="0.00000001" min="0" max="1" value="0"></div>
+                        <div class="presets-container">
+                            <button type="button" class="btn-chip" data-preset="min" id="btc-preset-min">Min</button>
+                            <button type="button" class="btn-chip" data-preset="0.5">50%</button>
+                            <button type="button" class="btn-chip btn-gold" data-preset="1" title="The offer's full balance">★ Max Offer</button>
+                        </div>
+                        <span class="input-hint" id="btc-hint-borrow">Load an account to read the offer.</span>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">Collateral</label>
+                        <div class="input-hint">BTS, the only collateral offer 1.21.689 accepts. The loss is capped at the collateral less the sale.</div>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">BTS Funding</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card active" data-funding="auto"><span class="card-badge">Default</span><div class="card-title">⚖️ Auto</div><div class="card-desc">Wallet BTS when it covers the collateral plus 100 BTS, otherwise a flash loan.</div></div>
+                            <div class="strategy-card" data-funding="liquid"><div class="card-title">🪙 Liquid BTS</div><div class="card-desc">Spends wallet BTS up front. The sale's BTS lands in your balance.</div></div>
+                            <div class="strategy-card" data-funding="flash"><div class="card-title">⚡ Flash BTS</div><div class="card-desc">Flash-borrows the BTS; the sale repays part of it and the wallet covers the gap.</div></div>
+                        </div>
+                    </div>
+                    <details class="advanced-accordion divider-top">
+                        <summary class="advanced-summary">Advanced Overrides</summary>
+                        <div class="flex-col">
+                            <div class="input-group">
+                                <label for="btc-slippage">Swap slippage limit</label>
+                                <select id="btc-slippage" class="select-custom">
+                                    <option value="50">0.5%</option><option value="100" selected>1.0% (default)</option><option value="200">2.0%</option><option value="500">5.0%</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label for="btc-fund">SameT flash fund</label>
+                                <select id="btc-fund" class="select-custom"><option value="">Auto</option></select>
+                            </div>
+                            <div class="checkbox-container">
+                                <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="btc-dry-run" checked><span class="custom-checkbox"></span><span class="label-text">Simulate when the offer can't lend</span></label><div class="checkbox-hint">A dry run shows the operations but can't be signed: the chain would reject it.</div></div>
+                            </div>
+                        </div>
+                    </details>
+                    <div class="hidden divider-top" id="btc-balances"><h3>Balances</h3><div class="stats-grid" id="btc-balance-grid"></div></div>
+                    <div class="divider-top"><h3>Market</h3><div class="market-details" id="btc-market"></div></div>
+                    <details class="faq-accordion divider-top">
+                        <summary class="faq-summary">❓ How the BTC short works</summary>
+                        <div class="faq-content">
+                            <div class="faq-item"><h4>The trade</h4><p>Borrows BTWTY.BTC from offer 1.21.689 and sells it for BTS in pool 1.19.539, all in one transaction. You owe the BTWTY.BTC plus the offer's flat fee when the deal ends.</p></div>
+                            <div class="faq-item"><h4>BTS collateral</h4><p>The Market box shows how many times the BTC's value the offer asks in BTS; the walk-away price sits that far above spot. If BTC falls below break-even, buy it back cheaper, repay and get the BTS back. If it rises past walk-away, letting the deal expire loses less than repaying.</p></div>
+                            <div class="faq-item"><h4>Liquid or flash</h4><p>Both end in the same position. Liquid needs the BTS in the wallet first; a flash loan needs only what the sale's guaranteed output doesn't repay, for a small fund fee.</p></div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="btc-badge">Awaiting account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="btc-placeholder"><p>Load an account above to simulate a BTC short.</p></div>
+                    <div class="hidden flex-col" id="btc-results">
+                        <div class="remedy-banner remedy-warn hidden" id="btc-warning"></div>
+                        <div class="diagnostic-grid" id="btc-diag"></div>
+                        <div class="status-summary card-accent" id="btc-summary"></div>
+                        <div class="hidden" id="btc-position">
+                            <h3>Short position</h3>
+                            <table class="position-table" id="btc-position-table"></table>
+                            <div class="input-hint" id="btc-position-note"></div>
+                        </div>
+                        <div id="btc-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== XRP short (offer 1.21.670, pool 1.19.133) ==================== -->
+        <main class="grid-layout hidden" id="panel-xrp" data-panel="xrp">
+            <section class="card">
+                <div class="card-header"><h2>XRP Short</h2><span class="badge">Offer 1.21.670</span></div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <label for="xrp-borrow">IOB.XRP to borrow</label>
+                        <input type="number" id="xrp-borrow" step="0.0001" min="0">
+                        <div class="range-slider-row"><input type="range" class="range-slider" id="xrp-borrow-slider" step="0.0001" min="0" max="1" value="0"></div>
+                        <div class="presets-container">
+                            <button type="button" class="btn-chip" data-preset="min" id="xrp-preset-min">Min</button>
+                            <button type="button" class="btn-chip" data-preset="0.5">50%</button>
+                            <button type="button" class="btn-chip btn-gold" data-preset="1" title="The offer's full balance">★ Max Offer</button>
+                        </div>
+                        <span class="input-hint" id="xrp-hint-borrow">Load an account to read the offer.</span>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">Collateral</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card active" data-collateral="bts"><span class="card-badge">Default</span><div class="card-title">🪙 BTS</div><div class="card-desc">Pledges BTS. Cheapest to set up; the loss is capped at the collateral less the sale.</div></div>
+                            <div class="strategy-card" data-collateral="lp"><div class="card-title">💧 IOB.BTSXRP</div><div class="card-desc">Pledges pool 1.19.133 shares: held ones first, the rest minted in the same transaction from BTS + IOB.XRP (bought with BTS when you hold none).</div></div>
+                        </div>
+                    </div>
+                    <div class="divider-top">
+                        <label class="section-label">BTS Funding</label>
+                        <div class="strategy-cards-grid">
+                            <div class="strategy-card active" data-funding="auto"><span class="card-badge">Default</span><div class="card-title">⚖️ Auto</div><div class="card-desc">Wallet BTS when it covers the collateral or deposit plus 100 BTS, otherwise a flash loan.</div></div>
+                            <div class="strategy-card" data-funding="liquid"><div class="card-title">🪙 Liquid BTS</div><div class="card-desc">Spends wallet BTS up front. The sale's BTS lands in your balance.</div></div>
+                            <div class="strategy-card" data-funding="flash"><div class="card-title">⚡ Flash BTS</div><div class="card-desc">Flash-borrows the BTS; the sale repays it and the wallet covers the gap.</div></div>
+                        </div>
+                    </div>
+                    <details class="advanced-accordion divider-top">
+                        <summary class="advanced-summary">Advanced Overrides</summary>
+                        <div class="flex-col">
+                            <div class="input-group">
+                                <label for="xrp-slippage">Swap slippage limit</label>
+                                <select id="xrp-slippage" class="select-custom">
+                                    <option value="50">0.5%</option><option value="100" selected>1.0% (default)</option><option value="200">2.0%</option><option value="500">5.0%</option>
+                                </select>
+                                <span class="input-hint">Also the deposit's tolerance: it mints this much extra IOB.BTSXRP, which stays in your wallet.</span>
+                            </div>
+                            <div class="input-group">
+                                <label for="xrp-fund">SameT flash fund</label>
+                                <select id="xrp-fund" class="select-custom"><option value="">Auto</option></select>
+                            </div>
+                            <div class="checkbox-container">
+                                <div class="checkbox-item"><label class="checkbox-label"><input type="checkbox" id="xrp-dry-run" checked><span class="custom-checkbox"></span><span class="label-text">Simulate when the offer can't lend</span></label><div class="checkbox-hint">A dry run shows the operations but can't be signed: the chain would reject it.</div></div>
+                            </div>
+                        </div>
+                    </details>
+                    <div class="hidden divider-top" id="xrp-balances"><h3>Balances</h3><div class="stats-grid" id="xrp-balance-grid"></div></div>
+                    <div class="divider-top"><h3>Market</h3><div class="market-details" id="xrp-market"></div></div>
+                    <details class="faq-accordion divider-top">
+                        <summary class="faq-summary">❓ How the XRP short works</summary>
+                        <div class="faq-content">
+                            <div class="faq-item"><h4>The trade</h4><p>Borrows IOB.XRP from offer 1.21.670 and sells it for BTS in pool 1.19.133, all in one transaction. You owe the IOB.XRP plus the offer's flat fee when the deal ends.</p></div>
+                            <div class="faq-item"><h4>BTS collateral</h4><p>The offer asks only slightly more BTS than the XRP is worth, so the walk-away price sits just above spot. If XRP falls below break-even, buy it back cheaper, repay and get the BTS back. If it rises, let the deal expire: you lose the collateral and keep the sale's BTS, so the loss is fixed when you open it.</p></div>
+                            <div class="faq-item"><h4>IOB.BTSXRP collateral</h4><p>The offer values the shares more generously, so the walk-away price is further from spot. The shares hold IOB.XRP themselves, so when XRP rises they gain value too. That means walking away gives up more than they're worth today. The minting route buys IOB.XRP and later sells the borrowed IOB.XRP in the same pool, paying its 0.5% fee both ways.</p></div>
+                            <div class="faq-item"><h4>Liquid or flash</h4><p>Both end in the same position. Liquid needs the BTS in the wallet first; a flash loan needs only what the sale's guaranteed output doesn't repay, for a tiny fund fee.</p></div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Simulation</h2><span class="badge" id="xrp-badge">Awaiting account</span></div>
+                <div class="card-body flex-col">
+                    <div class="placeholder-msg" id="xrp-placeholder"><p>Load an account above to simulate an XRP short.</p></div>
+                    <div class="hidden flex-col" id="xrp-results">
+                        <div class="remedy-banner remedy-warn hidden" id="xrp-warning"></div>
+                        <div class="diagnostic-grid" id="xrp-diag"></div>
+                        <div class="status-summary card-accent" id="xrp-summary"></div>
+                        <div class="hidden" id="xrp-position">
+                            <h3>Short position</h3>
+                            <table class="position-table" id="xrp-position-table"></table>
+                            <div class="input-hint" id="xrp-position-note"></div>
+                        </div>
+                        <div id="xrp-bundle"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- ==================== MPA: bitEUR / HONEST.USD / HONEST.XAU (coin markup from panels/mpa.js) ==================== -->
+        <div class="hidden flex-col" id="panel-mpa" data-panel="mpa">
+            <div class="asset-toggle-group" id="mpa-coins" role="group" aria-label="Smartcoin to mint"></div>
+        </div>
+        <!-- ==================== Flash Funds (read-only; tab id `markets`) ==================== -->
+        <div class="hidden flex-col" id="panel-markets" data-panel="markets">
+            <section class="card">
+                <div class="card-header"><h2>Flash Funds</h2><span class="badge" id="markets-fund-badge">Loading</span></div>
+                <div class="card-body">
+                    <div class="table-container">
+                        <table class="refinance-table markets-table">
+                            <thead><tr><th>Order</th><th>Fund</th><th>Balance</th><th>Usable</th><th>Fee</th><th>Status</th></tr></thead>
+                            <tbody id="markets-funds"></tbody>
+                        </table>
+                    </div>
+                    <div class="input-hint"><span id="markets-fund-order">Every tab flash-borrows from the first fund in this order that covers the loan: our own fund first (its fee goes to our operations account), then the lowest fee, then the larger capacity.</span> Usable is the balance less any unpaid amount, capped where the policy sets a limit.</div>
+                </div>
+            </section>
+        </div>
+    </div>
+    <!-- BitShares Workstation desktop bridge: shared node and login when opened as a desktop window -->
+    <script src="../shared/b95-bridge.js"></script>
+    <script src="../shared/pool-math.js"></script>
+    <script src="lib/core.js"></script>
+    <script src="../shared/beetvault.js"></script>
+    <script src="lib/chain.js"></script>
+    <script src="engines/cascade.js"></script>
+    <script src="engines/refinance.js"></script>
+    <script src="engines/twentix.js"></script>
+    <script src="engines/usdc.js"></script>
+    <script src="engines/xaut.js"></script>
+    <script src="engines/xrp.js"></script>
+    <script src="engines/btc.js"></script>
+    <script src="lib/mpa-lp-cascade.js"></script>
+    <script src="engines/mpa.js"></script>
+    <script src="engines/markets.js"></script>
+    <script src="app.js"></script>
+    <script src="panels/cascade.js"></script>
+    <script src="panels/refinance.js"></script>
+    <script src="panels/twentix.js"></script>
+    <script src="panels/usdc.js"></script>
+    <script src="panels/xaut.js"></script>
+    <script src="panels/xrp.js"></script>
+    <script src="panels/btc.js"></script>
+    <script src="panels/mpa.js"></script>
+    <script src="panels/markets.js"></script>
+</body>
+</html>
