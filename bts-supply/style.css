@@ -32,6 +32,8 @@ body {
 
 h1 { font-size: 24px; font-weight: 600; margin: 0; }
 h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+h3 { font-size: 14px; font-weight: 600; margin: 20px 0 0; }
+h3[hidden] { display: none; }
 .sub { color: var(--text-secondary); font-size: 13px; margin: 4px 0 0; min-height: 1.45em; overflow-wrap: anywhere; }
 .note { color: var(--text-secondary); font-size: 13px; margin: 16px 0 0; }
 .sr-only {
@@ -108,9 +110,22 @@ table.rich { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rich td.num { font-family: var(--font-mono); font-size: 13px; }
 .rich tbody tr.is-mine { background: var(--mine); box-shadow: inset 3px 0 0 var(--mine-edge); }
 .rich td.rank { color: var(--text-secondary); }
+.rich td.none { color: var(--text-secondary); }
+.rich tr.total td { font-weight: 600; border-bottom: none; }
+.rich tr.total:hover { background: none; }
+/* "Total" and "In tickets" columns: hidden when the node could not list tickets, so "–" never means
+   "unknown" and Total never silently equals the active balance */
+.rich.no-tickets .tix { display: none; }
+table[hidden] { display: none; }
 .rich a { color: var(--link); text-decoration: none; }
 .rich a:hover { text-decoration: underline; }
 .bar-col { width: 30%; min-width: 120px; }
+/* The holder table has eight columns (Total, Active balance, In tickets...): in the 960 px desktop window
+   the bars and cell padding give way so every column fits without sideways scrolling */
+@media (max-width: 1080px) {
+  .bar-col { width: 12%; min-width: 48px; }
+  .rich th, .rich td { padding-left: 7px; padding-right: 7px; }
+}
 /* Account tags: neutral inks, never a series colour. Solid = confirmed, outlined + "?" = guessed */
 .tag {
   display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px;

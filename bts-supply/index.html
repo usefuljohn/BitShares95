@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src wss: ws:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>BTS Supply - Reserve Pool &amp; Top Holders</title>
+  <title>BTS Supply - Reserve Pool, Top Holders &amp; Vote Tickets</title>
   <link rel="stylesheet" href="../shared/fonts.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="../shared/phone.css">
@@ -13,7 +13,7 @@
 <body>
   <div class="page">
     <header class="top">
-      <h1 class="sr-only">BTS supply and top holders</h1>
+      <h1 class="sr-only">BTS supply, top holders and vote tickets</h1>
       <p class="sub" id="asof">Connecting to a BitShares node…</p>
     </header>
 
@@ -79,8 +79,10 @@
               <tr>
                 <th scope="col" class="num">#</th>
                 <th scope="col">Account</th>
-                <th scope="col" class="bar-col"><span class="sr-only">Balance compared with the largest holder</span></th>
-                <th scope="col" class="num">Balance (BTS)</th>
+                <th scope="col" class="bar-col"><span class="sr-only">Holding compared with the largest holder</span></th>
+                <th scope="col" class="num tix">Total (BTS)</th>
+                <th scope="col" class="num">Active balance (BTS)</th>
+                <th scope="col" class="num tix">In tickets (BTS)</th>
                 <th scope="col" class="num">% of circulating</th>
                 <th scope="col" class="num cum">Cumulative %</th>
               </tr>
@@ -89,7 +91,76 @@
           </table>
         </div>
         <p class="note">Tags: <span class="tag tag-confirmed">Name</span> is confirmed in <code>labels.js</code>; <span class="tag tag-hint">Name?</span> is guessed from the account name only, and anyone can register a name like that.</p>
-        <p class="note">Balances are liquid account balances only. BTS in open orders, used as collateral, or in vesting balances is not counted, so some holders hold more than shown.</p>
+        <p class="note">The list is ranked by Total: Active balance (the account’s liquid BTS) plus BTS locked in vote tickets. % of circulating and Cumulative % use Total too. The node lists holders by active balance only, so ticket holders outside its list are checked as well, and any whose total ranks high are added. If the vote tickets can’t be read, the list falls back to active balance and Total and In tickets are hidden.</p>
+        <p class="note">BTS in open orders, used as collateral, or in vesting balances is not counted anywhere, so some holders hold more than shown.</p>
+      </section>
+
+      <section class="card" aria-labelledby="tix-h">
+        <h2 id="tix-h">Vote tickets</h2>
+        <p class="sub">BTS that accounts have locked in tickets to raise their voting weight. A longer lock gives more weight.</p>
+        <p class="rich-msg" id="tix-msg" hidden></p>
+        <div class="tiles">
+          <div class="tile">
+            <div class="tile-label">Locked in tickets</div>
+            <div class="tile-value" id="tl-v">–</div>
+            <div class="tile-detail" id="tl-d">&nbsp;</div>
+            <div class="tile-detail" id="tl-p">&nbsp;</div>
+          </div>
+          <div class="tile">
+            <div class="tile-label">Voting weight</div>
+            <div class="tile-value" id="tw-v">–</div>
+            <div class="tile-detail" id="tw-d">&nbsp;</div>
+            <div class="tile-detail" id="tw-p">&nbsp;</div>
+          </div>
+          <div class="tile">
+            <div class="tile-label">Open tickets</div>
+            <div class="tile-value" id="tc-v">–</div>
+            <div class="tile-detail" id="tc-d">&nbsp;</div>
+            <div class="tile-detail" id="tc-p">&nbsp;</div>
+          </div>
+        </div>
+
+        <h3>By lock period</h3>
+        <div class="table-wrap">
+          <table class="rich" id="tix-types">
+            <thead>
+              <tr>
+                <th scope="col">Lock period</th>
+                <th scope="col" class="num">Weight</th>
+                <th scope="col" class="num">Tickets</th>
+                <th scope="col" class="bar-col"><span class="sr-only">Locked BTS compared with all tickets</span></th>
+                <th scope="col" class="num">Locked (BTS)</th>
+                <th scope="col" class="num">% of locked</th>
+                <th scope="col" class="num">Voting weight</th>
+              </tr>
+            </thead>
+            <tbody id="tix-types-body"></tbody>
+          </table>
+        </div>
+
+        <h3 id="tix-top-h">Top ticket holders</h3>
+        <p class="sub" id="tix-top-sum">&nbsp;</p>
+        <div class="table-wrap">
+          <table class="rich" id="tix-table">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Account</th>
+                <th scope="col" class="bar-col"><span class="sr-only">Locked BTS compared with the largest ticket holder</span></th>
+                <th scope="col" class="num">Locked (BTS)</th>
+                <th scope="col" class="num">Voting weight</th>
+                <th scope="col" class="num">Tickets</th>
+                <th scope="col">Main lock</th>
+                <th scope="col" class="num cum">% of locked</th>
+              </tr>
+            </thead>
+            <tbody id="tix-body"></tbody>
+          </table>
+        </div>
+        <p class="note">Main lock is the lock period that holds most of the account’s ticket BTS; a “+” means it has tickets with other lock periods too (hover for the split).</p>
+        <p class="note">Weight is set by the chain: locked BTS × 2 for 180 days, × 4 for 360 days and × 8 for 720 days. A new ticket starts unlocked with no weight and moves up one step every 15 days until it reaches its lock period. Withdrawing takes about as long as the lock period, and the weight steps down on the way before the BTS returns to the account.</p>
+        <p class="note">Forever tickets can never be withdrawn. Once charged, they start at × 8 and their weight falls to 0 over two years, in four 180-day steps, so a forever ticket older than about 26 months carries no weight. Its BTS stays locked.</p>
+        <p class="note">Voting weight here is each ticket’s own value on chain. When votes are counted, the chain combines it with the account’s liquid BTS under rules that also depend on forever tickets, so an account’s final voting stake can differ.</p>
       </section>
     </main>
 
