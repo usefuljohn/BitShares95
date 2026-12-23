@@ -1334,12 +1334,13 @@
       try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* per-browser convenience only */ }
     }
 
-    // Apps merged into one with tabs: old id -> [new id, the tab it opens on]. A window saved open or
-    // placed under an old id carries over to the new app, opening on the tab that was open.
+    // Apps merged into another: old id -> [new id, the tab it opens on, if it has tabs]. A window saved
+    // open or placed under an old id carries over to the new app, opening on the tab that was open.
     const MERGED_APPS = {
-      xrpusdt: ['gatewayboard', 'xrp-usdt'],
+      xrpusdt: ['gatewayboard', 'xrp-btc'], // its own tab is gone
       xrpbtc: ['gatewayboard', 'xrp-btc'],
-      btcxaut: ['gatewayboard', 'btc-xaut'],
+      btcxaut: ['gatewayboard', 'xrp-btc'], // its own tab is gone
+      lprouter: ['pooltool'], // LP Router's routes are a quote inside PoolTool: no tab to open on
     };
     const MERGED_TAB_KEYS = { gatewayboard: 'gateway_board_tab' }; // the tab key gateway-board/ reads
     function migrateMergedApps() {
@@ -1347,7 +1348,7 @@
       const layout = storageGet(LAYOUT_KEY, {});
       if (!Object.keys(MERGED_APPS).some(id => open.includes(id) || id in layout)) return;
       Object.entries(MERGED_APPS).forEach(([oldId, [newId, tab]]) => {
-        if (open.includes(oldId) && !open.includes(newId)) {
+        if (tab && open.includes(oldId) && !open.includes(newId)) {
           try { localStorage.setItem(MERGED_TAB_KEYS[newId], tab); } catch (_) { /* opens on its default tab */ }
         }
         if (layout[oldId] && !layout[newId]) layout[newId] = layout[oldId];

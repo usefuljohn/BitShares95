@@ -54,6 +54,13 @@ const ICONS = {
     <rect x="6" y="21" width="5" height="5" fill="#38BDF8"/>
     <rect x="13" y="19" width="5" height="7" fill="#60A5FA"/>
     <rect x="20" y="17" width="5" height="9" fill="#22C55E"/></svg>`,
+  poolexplorer: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
+    <rect x="2" y="2" width="28" height="28" rx="2" fill="#0B0F1A" stroke="#000" stroke-width="1.5"/>
+    <rect x="5" y="16" width="4" height="10" fill="#4D8FD4"/>
+    <rect x="10.5" y="12" width="4" height="14" fill="#3DA88E"/>
+    <rect x="16" y="19" width="4" height="7" fill="#F7931A"/>
+    <circle cx="19" cy="12" r="6.5" fill="#1A2235" fill-opacity="0.6" stroke="#ECEFF4" stroke-width="1.8"/>
+    <path d="M23.8 16.8l4 4" stroke="#ECEFF4" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   node: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
     <rect x="3" y="5" width="26" height="18" rx="1" fill="#C0C0C0" stroke="#000" stroke-width="1.5"/>
     <rect x="6" y="8" width="20" height="12" fill="#000"/>
@@ -87,14 +94,6 @@ const ICONS = {
     <rect x="5" y="11" width="14" height="3" fill="#34D399"/>
     <rect x="5" y="16" width="9" height="3" fill="#38BDF8"/>
     <rect x="5" y="21" width="5" height="3" fill="#FBBF24"/>
-  </svg>`,
-  lprouter: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
-    <rect x="2" y="2" width="28" height="28" rx="2" fill="#0A1628" stroke="#000" stroke-width="1.5"/>
-    <circle cx="8" cy="12" r="4.5" fill="#0055AA" stroke="#00E5FF" stroke-width="1"/>
-    <circle cx="24" cy="20" r="4.5" fill="#007A44" stroke="#00FF88" stroke-width="1"/>
-    <circle cx="16" cy="16" r="3.5" fill="#995500" stroke="#FFB300" stroke-width="1"/>
-    <path d="M12 14l2.5 1.5M18 17.5l3.5 2" stroke="#00E5FF" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M21 19.5l-2 -3" stroke="#00FF88" stroke-width="1.2" stroke-linecap="round"/>
   </svg>`,
   pooltool: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
     <rect x="2" y="2" width="28" height="28" rx="2" fill="#0A1628" stroke="#000" stroke-width="1.5"/>
@@ -140,7 +139,7 @@ const ICONS = {
     <circle cx="13.5" cy="16" r="1.5" fill="#000" stroke="#64748B" stroke-width="0.6"/>
     <circle cx="18.5" cy="16" r="1.5" fill="#000" stroke="#64748B" stroke-width="0.6"/>
     <circle cx="24" cy="16" r="3.5" fill="#181D28" stroke="#E2E8F0" stroke-width="0.8"/>
-    <text x="24" y="18" font-size="4" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">Au</text>
+    <text x="24" y="18" font-size="4" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FFF">X</text>
     <path d="M7 24h18m-4-2l3 2-3 2" stroke="#FFF" stroke-width="1" fill="none" stroke-linecap="round"/>
   </svg>`,
   marginguard: `<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
@@ -168,24 +167,24 @@ const APPS = [
   { id: 'pools', title: 'Pools Tracker', windowTitle: 'BitShares Pools TVL & Beet Tracker', emoji: '🌊',
     icon: ICONS.pools, src: 'beet-pools-tracker/index.html', size: [880, 580], menu: 'pools',
     status: ['beet-pools-tracker/index.html', 'Liquidity Pool TVL & Swaps'], public: true },
+  { id: 'poolexplorer', title: 'Pool Explorer', windowTitle: 'Pool Explorer - XRP, XLM & BTC Pools, LP Positions & Swaps', emoji: '🔎',
+    icon: ICONS.poolexplorer, src: 'pool-explorer/index.html', size: [980, 680], menu: 'pools',
+    status: ['pool-explorer/index.html', 'XRP · XLM · BTC pools · Your LP positions · Swaps via BTS · Op 63'], public: true },
   { id: 'creditflow', title: 'CreditFlow', windowTitle: 'BitShares95 CreditFlow - Global TVL & Collateral Tracker', emoji: '🏦',
     icon: ICONS.creditflow, src: 'bitshares-creditflow/index.html', size: [960, 620], menu: 'credit',
     status: ['bitshares-creditflow/index.html', 'Credit Offers & Collateral'], public: true },
   { id: 'marginguard', title: 'Margin Guard', windowTitle: 'Margin Guard - Collateral Top-Up for Your Margin Positions (Op 3)', emoji: '🛡',
     icon: ICONS.marginguard, src: 'margin-guard/index.html', size: [1000, 680], menu: 'builders',
     status: ['margin-guard/index.html', 'Your BTS-backed margin positions · Spread liquid BTS as collateral · Op 3'], public: true },
-  { id: 'clilite', title: 'Pool Stats Lite', windowTitle: 'Pool Stats Lite - BTC Depth & LP Valuation', emoji: '📋',
+  { id: 'clilite', title: 'Pool Stats Lite', windowTitle: 'Pool Stats Lite - BTS in Sats & LP Valuation', emoji: '📋',
     icon: ICONS.clilite, src: 'cli-lite/index.html', size: [960, 620], menu: 'pools',
-    status: ['cli-lite/index.html', 'BTC Pool Depth · BTC Compare · Swap & Deposit Tx'], public: true },
+    status: ['cli-lite/index.html', 'BTS in Sats · BTC Pool Depth · Swap & Deposit Tx'], public: true },
   { id: 'gatewayboard', title: 'Gateway Board', windowTitle: 'Gateway Board - Pool Price Boards & Swap Terminal', emoji: '⚡',
     icon: ICONS.gatewayboard, src: 'gateway-board/index.html', size: [1000, 680], menu: 'pools',
-    status: ['gateway-board/index.html', 'XRP·USDT · XRP·BTC · BTC·XAUT Boards & Swap Terminal'], public: true },
-  { id: 'lprouter', title: 'LP Router', windowTitle: 'LP Compound Router - Multi-Hop Swap Terminal', emoji: '🔀',
-    icon: ICONS.lprouter, src: 'lp-router/index.html', size: [980, 640], menu: 'pools',
-    status: ['lp-router/index.html', 'Compound AMM Swaps across Hubs'], public: true },
-  { id: 'pooltool', title: 'PoolTool', windowTitle: 'PoolTool - LP vs Order Book Depth', emoji: '📐',
-    icon: ICONS.pooltool, src: 'pool-tool/index.html', size: [840, 800], menu: 'pools',
-    status: ['pool-tool/index.html', 'Pool vs Order Book · TWENTIX · XRP · XLM · BTC · Ops 1/61/63'], public: true },
+    status: ['gateway-board/index.html', 'XRP·BTC · XLM·BTC · EOS·BTC · XLM·XRP Boards & Swap Terminal'], public: true },
+  { id: 'pooltool', title: 'PoolTool', windowTitle: 'PoolTool - Best Fill: Order Book, Pool or Route', emoji: '📐',
+    icon: ICONS.pooltool, src: 'pool-tool/index.html', size: [880, 860], menu: 'pools',
+    status: ['pool-tool/index.html', 'Order Book vs Pool vs Multi-Pool Routes · LP Deposits · Ops 1/61/63'], public: true },
   { id: 'gateway', title: 'ioBanker Gateway', windowTitle: 'ioBanker Gateway - XRP & XLM Deposit Bridge', emoji: '🌉',
     icon: ICONS.gateway, src: 'gateway/index.html', size: [880, 640], menu: 'portfolio',
     status: ['gateway/index.html', 'IOB.XRP · IOB.XLM Deposit Tags'], public: true },

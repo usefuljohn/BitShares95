@@ -278,6 +278,7 @@
       color: var(--text-muted);
     }
     .ticker-right {
+      flex: 1 1 360px;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -290,7 +291,9 @@
     }
     .ticker-metrics {
       display: flex;
-      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 2px 12px;
       color: var(--text-muted);
       font-size: 11px;
     }
@@ -315,6 +318,9 @@
       }
       .ticker-right {
         align-items: flex-start;
+      }
+      .ticker-metrics {
+        justify-content: flex-start;
       }
     }
 
@@ -913,7 +919,12 @@
         </div>
         <div class="ticker-right">
           <div class="ticker-inverse" data-id="spotInversePrice">—</div>
-          <div class="ticker-metrics" data-id="tickerMetrics"></div>
+          <div class="ticker-metrics">
+            <span>Effective Ask: <strong data-id="metricAsk">—</strong></span>
+            <span>Effective Bid: <strong data-id="metricBid">—</strong></span>
+            <span>Est. AMM Spread: <strong data-id="metricSpread">—</strong></span>
+            <span title="1% of the thinnest pool on the route">Quoted for: <strong data-id="metricSize">—</strong></span>
+          </div>
         </div>
       </div>
 
@@ -950,7 +961,6 @@
             <span class="input-suffix" data-id="amountQuoteSuffix"></span>
           </div>
           <div class="chips-row" data-id="chipsQuoteRow"></div>
-          <div class="chips-row" data-id="chipsSatRow" hidden></div>
         </div>
 
         <!-- Base Amount (received on BUY, sold on SELL) -->
@@ -1038,6 +1048,8 @@
     const BOARD_KEYS = Object.keys(SWAP_BOARDS);
     const TAB_KEY = 'gateway_board_tab';         // last tab opened in this browser
     const ACCOUNT_KEY = 'gateway_board_account'; // last account typed in this browser (standalone)
+    // Where the old standalone boards saved theirs: read until this page has an account of its own
+    const LEGACY_ACCOUNT_KEYS = ['xrp_btc_account', 'xrp_usdt_account', 'btc_xaut_account', 'iob_account_id'];
 
     function stored(key) {
       try { return localStorage.getItem(key); } catch { return null; }
@@ -1065,6 +1077,16 @@
       div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-msg ${type}">${escapeHtml(msg)}</span>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
+    }
+
+    // Decimals that show at least 4 significant digits of v, and never fewer than `min`
+    const digits = (v, min) => (v > 0 ? Math.min(14, Math.max(min, 3 - Math.floor(Math.log10(v)))) : min);
+
+    // The four largest 1-2-5 steps (…, 10, 20, 50, 100, …) up to `limit`
+    function quickAmounts(limit) {
+      const steps = [];
+      for (let p = 1; p <= limit; p *= 10) steps.push(...[1, 2, 5].map(m => m * p).filter(n => n <= limit));
+      return steps.slice(-4);
     }
 
     const feeText = pool => `${((pool.taker_fee_percent || 0) / 100).toFixed(2)}%`;
@@ -1098,15 +1120,14 @@
       const SELL_PATH = LEGS.map(l => ({ pool: l.pool, sell: l.from, buy: l.to }));              // base → quote
       const BUY_PATH = LEGS.slice().reverse().map(l => ({ pool: l.pool, sell: l.to, buy: l.from })); // quote → base
       const HAS_SATS = QUOTE.key === 'BTC';
-      const routeIndex = k => ROUTE.findIndex(a => a.key === k);
 
       let currentMode = 'buy'; // 'buy' spends quote for base; 'sell' sells base for quote
+      let typedField = 'quote'; // the field last typed in: it stays as typed, the other follows it
       let calcSeq = 0;
       let activeBundle = null;
       const blog = (msg, type) => log(`[${CFG.tab}] ${msg}`, type);
 
       // ── Formatting ──
-      const currentUnit = () => (HAS_SATS ? shared.unit : 'quote'); // keys CFG.spotDp / CFG.inverse
       const satMode = () => HAS_SATS && shared.unit === 'sat';
       const isSats = asset => asset.key === 'BTC' && satMode();
       const toReal = (asset, units) => Number(units) / 10 ** asset.precision;
@@ -1123,33 +1144,28 @@
         return `${asset.dp >= 6 ? v.toFixed(asset.dp) : fmt(v, asset.dp)} ${full ? asset.symbol : asset.short}`;
       }
 
+      // A price in the quote (real quote per base), without its unit
+      function fmtPrice(v) {
+        if (satMode()) return fmt(v * 1e8, digits(v * 1e8, 2));
+        return v.toFixed(digits(v, HAS_SATS ? 8 : 5));
+      }
+      const fmtQuotePrice = v => `${fmtPrice(v)} ${satMode() ? 'sats' : QUOTE.short}`;
+
       // An exchange rate: `v` of `asset` (real units)
       function fmtRate(asset, v) {
-        if (asset.key === 'BTC') return satMode() ? `${fmt(v * 1e8, 2)} sats` : `${v.toFixed(8)} BTC`;
-        return `${fmt(v, v >= 100 ? 2 : v >= 1 ? 4 : 6)} ${asset.short}`;
+        if (asset.key === QUOTE.key) return fmtQuotePrice(v);
+        return `${fmt(v, digits(v, v >= 100 ? 2 : 4))} ${asset.short}`;
       }
 
       function fmtReserve(asset, v) {
-        if (asset.key === 'BTC') return satMode() ? `${fmt(v * 1e8, 0)} sats` : `${v.toFixed(6)} BTC`;
+        if (asset.key === 'BTC') return satMode() ? `${fmt(v * 1e8, 0)} sats` : `${v.toFixed(8)} BTC`;
         return `${fmt(v, 2)} ${asset.short}`;
-      }
-
-      // A price in the quote (real quote per base)
-      function fmtQuotePrice(v) {
-        if (QUOTE.key === 'USDT') return `$${v.toFixed(4)}`;
-        if (QUOTE.key === 'BTC') return satMode() ? `${fmt(v * 1e8, 1)} sats` : `${v.toFixed(8)} BTC`;
-        return `${fmt(v, 6)} ${QUOTE.short}`;
       }
 
       // ── Layout from the board ──
       function buildLayout() {
         const hubs = ROUTE.slice(1, -1).map(a => a.short);
         q('tickerTag').textContent = `Composite Spot Price (${LEGS.length}-Pool via ${hubs.join(' & ')})`;
-
-        q('tickerMetrics').innerHTML = CFG.metrics.map((m, i) => {
-          const label = typeof m === 'string' ? { ask: 'Effective Ask', bid: 'Effective Bid', spread: 'Est. AMM Spread' }[m] : m.label;
-          return `<span>${escapeHtml(label)}: <strong id="${key}-metric${i}">—</strong></span>`;
-        }).join('');
 
         // Nodes and arrows: n nodes need 2n-1 columns
         const grid = q('conduitGrid');
@@ -1181,15 +1197,21 @@
         q('formulaText').innerHTML = `${LEGS.length}-Pool Synthetic Formula: <code>R_rel = ${escapeHtml(factors)} = ${escapeHtml(QUOTE.symbol)} / ${escapeHtml(BASE.symbol)}</code>`;
         q('jsonSummary').textContent = `Inspect ${LEGS.length}-Op BitShares Transaction Bundle (Type 63)`;
 
-        const chips = (values, label) => values.map(v => `<span class="chip" data-amount="${v}">${label(v)}</span>`).join('') + '<span class="chip" data-max>MAX</span>';
-        q('chipsQuoteRow').innerHTML = chips(CFG.quoteChips, String);
-        if (HAS_SATS) q('chipsSatRow').innerHTML = chips(CFG.satChips, v => fmt(v, 0));
-        q('chipsBaseRow').innerHTML = chips(CFG.baseChips, String);
+        drawChips('chipsQuoteRow', QUOTE, 0);
+        drawChips('chipsBaseRow', BASE, 0);
         q('amountBaseSuffix').textContent = BASE.short;
         q('amountBaseInput').placeholder = (0).toFixed(BASE.precision);
 
         clearRouteTable();
         updateUnitLabels();
+      }
+
+      // Quick amounts sized to the route: the largest is at most 5% of `depth` (real units of `asset`)
+      function drawChips(rowId, asset, depth) {
+        const text = units => (isSats(asset) ? String(units) : toReal(asset, units).toFixed(asset.precision).replace(/\.?0+$/, ''));
+        q(rowId).innerHTML = quickAmounts(depth * 0.05 * 10 ** asset.precision)
+          .map(units => `<span class="chip" data-amount="${text(units)}">${isSats(asset) ? fmt(units, 0) : text(units)}</span>`)
+          .join('') + '<span class="chip" data-max>MAX</span>';
       }
 
       // ── Balances ──
@@ -1203,49 +1225,45 @@
       const poolsReady = () => LEGS.every(l => shared.pools[l.pool]);
       const reserve = (pool, asset) => toReal(asset, pool.asset_a === asset.id ? pool.balance_a : pool.balance_b);
 
-      // Units of route[j] one unit of route[i] is worth at the pools' spot ratios
-      function pathRate(i, j) {
-        if (i === j) return 1;
-        if (j < i) { const r = pathRate(j, i); return r > 0 ? 1 / r : 0; }
-        let rate = 1;
-        for (let k = i; k < j; k++) {
-          const p = shared.pools[LEGS[k].pool];
-          const rFrom = reserve(p, LEGS[k].from);
-          rate *= rFrom > 0 ? reserve(p, LEGS[k].to) / rFrom : 0;
-        }
-        return rate;
+      // Quote one unit of route[i] is worth at the pools' spot ratios
+      function quoteWorth(i) {
+        return LEGS.slice(i).reduce((rate, l) => {
+          const p = shared.pools[l.pool], rFrom = reserve(p, l.from);
+          return rFrom > 0 ? (rate * reserve(p, l.to)) / rFrom : 0;
+        }, 1);
       }
-      const spotQuotePerBase = () => pathRate(0, ROUTE.length - 1);
+      const spotQuotePerBase = () => quoteWorth(0);
+
+      // One side of the thinnest pool on the route, in quote at spot: what bounds a sensible trade
+      const routeDepth = () => Math.min(...LEGS.map((l, i) => reserve(shared.pools[l.pool], l.from) * quoteWorth(i)));
 
       const swap = (pool, units, asset, slip) => PoolMath.calculatePoolSwap(pool, units, asset.id, slip, shared.assets);
 
-      // Chained legs: leg 1 sells the input; each later leg sells the previous leg's guaranteed minimum, so
-      // the transaction cannot fail at any slippage within tolerance. Expected output is followed alongside.
+      // Chained legs: leg 1 sells the input; each later leg sells the previous leg's guaranteed minimum,
+      // so the transaction cannot fail at any slippage within tolerance. What a leg returns above its
+      // minimum is never sold on: it stays in the account as the asset between the pools.
       function chain(path, inUnits, slip) {
-        const steps = [];
-        let min = null, exp = null;
-        path.forEach((hop, i) => {
+        let sellUnits = inUnits;
+        const steps = path.map(hop => {
           const pool = shared.pools[hop.pool];
-          const fromMin = swap(pool, i ? min.minReceive : inUnits, hop.sell, slip);
-          const fromExp = i ? swap(pool, exp.expectedOut, hop.sell, slip) : fromMin;
-          steps.push({ hop, pool, sellUnits: i ? min.minReceive : inUnits, fromMin, fromExp });
-          min = fromMin;
-          exp = fromExp;
+          const step = { hop, pool, sellUnits, quote: swap(pool, sellUnits, hop.sell, slip) };
+          sellUnits = step.quote.minReceive;
+          return step;
         });
-        return { steps, expectedOut: exp.expectedOut, minReceive: min.minReceive };
+        const { expectedOut, minReceive } = steps[steps.length - 1].quote;
+        return { steps, expectedOut, minReceive };
       }
 
       function renderPriceBoard() {
         if (!poolsReady()) return;
         const spot = spotQuotePerBase();
-        const shown = quoteDisplay(spot);
-        const dp = CFG.spotDp[currentUnit()];
         const quoteName = satMode() ? 'SATS' : QUOTE.symbol;
 
-        q('spotPriceVal').textContent = dp >= 6 ? shown.toFixed(dp) : fmt(shown, dp);
+        q('spotPriceVal').textContent = fmtPrice(spot);
         q('spotPriceUnit').textContent = `${quoteName} / ${BASE.symbol}`;
-        const inv = CFG.inverse[currentUnit()];
-        q('spotInversePrice').textContent = `${fmt(inv.per, 0)} ${quoteName} ≈ ${fmt(shown > 0 ? inv.per / shown : 0, inv.dp)} ${BASE.symbol}`;
+        const per = satMode() ? 1000 : 1;
+        const inverse = spot > 0 ? per / quoteDisplay(spot) : 0;
+        q('spotInversePrice').textContent = `${fmt(per, 0)} ${quoteName} ≈ ${fmt(inverse, digits(inverse, 2))} ${BASE.symbol}`;
 
         ROUTE.forEach((a, i) => { q(`nodeSym${i}`).textContent = isSats(a) ? `${a.symbol} (SATS)` : a.symbol; });
 
@@ -1262,33 +1280,34 @@
           q(`legReserves${i}`).textContent = `Reserves: ${fmtReserve(l.from, rFrom)} ⇄ ${fmtReserve(l.to, rTo)}`;
         });
 
-        // Effective ask / bid / spread for a CFG.spreadNotional trade, and implied USD prices
-        let ask = null, bid = null, spread = null;
-        try {
-          const notional = CFG.spreadNotional;
-          const quoteIn = PoolMath.big(Math.round(notional * 10 ** QUOTE.precision));
-          const baseGot = toReal(BASE, chain(BUY_PATH, quoteIn, 5n).expectedOut);
-          ask = baseGot > 0 ? notional / baseGot : spot;
-          const baseIn = PoolMath.big(Math.round((notional / (spot || 1)) * 10 ** BASE.precision));
-          const quoteGot = toReal(QUOTE, chain(SELL_PATH, baseIn, 5n).expectedOut);
-          const baseSold = toReal(BASE, baseIn);
-          bid = baseSold > 0 ? quoteGot / baseSold : spot;
-          spread = spot > 0 ? Math.max(0, ((ask - bid) / spot) * 100) : 0;
-        } catch { /* quote preview optional */ }
+        const depth = routeDepth();
+        drawChips('chipsQuoteRow', QUOTE, depth);
+        drawChips('chipsBaseRow', BASE, spot > 0 ? depth / spot : 0);
+        renderSpread(spot, depth * 0.01);
+      }
 
-        CFG.metrics.forEach((m, i) => {
-          let text = '—';
-          if (m === 'ask' && ask != null) text = fmtQuotePrice(ask);
-          else if (m === 'bid' && bid != null) text = fmtQuotePrice(bid);
-          else if (m === 'spread' && spread != null) text = `${spread.toFixed(2)}%`;
-          else if (m.usd) text = `$${fmt(pathRate(routeIndex(m.usd), routeIndex('USDT')), 2)}`;
-          q(`metric${i}`).textContent = text;
-        });
+      // Effective ask / bid / spread: `size` (real quote) traded each way through the pools, fees included.
+      // A dash when that size is under one unit of an asset on the way.
+      function renderSpread(spot, size) {
+        const quoteIn = PoolMath.big(Math.round(size * 10 ** QUOTE.precision));
+        const baseIn = PoolMath.big(Math.round((spot > 0 ? size / spot : 0) * 10 ** BASE.precision));
+        const baseGot = toReal(BASE, chain(BUY_PATH, quoteIn, 0n).expectedOut);
+        const quoteGot = toReal(QUOTE, chain(SELL_PATH, baseIn, 0n).expectedOut);
+        const ask = baseGot > 0 ? toReal(QUOTE, quoteIn) / baseGot : null;
+        const bid = quoteGot > 0 ? quoteGot / toReal(BASE, baseIn) : null;
+        q('metricAsk').textContent = ask != null ? fmtQuotePrice(ask) : '—';
+        q('metricBid').textContent = bid != null ? fmtQuotePrice(bid) : '—';
+        q('metricSpread').textContent = ask != null && bid != null ? `${Math.max(0, ((ask - bid) / spot) * 100).toFixed(2)}%` : '—';
+        q('metricSize').textContent = quoteIn > 0n ? fmtAmount(QUOTE, quoteIn) : '—';
       }
 
       // ── Chained Swap Calculation ──
-      function recalcSwap(sourceField = 'quote') {
+      function recalcSwap(sourceField = typedField) {
+        typedField = sourceField;
         const seq = ++calcSeq;
+        // The request on hand is for the old amounts: nothing can be signed until the new one is built
+        activeBundle = null;
+        enableActions(false);
         if (!poolsReady()) return;
 
         const slippagePct = parseFloat(q('slippageInput').value) || 0.5;
@@ -1320,17 +1339,27 @@
         try {
           const buying = currentMode === 'buy';
           const inUnits = buying ? quoteUnitsFrom(quoteVal) : PoolMath.big(Math.round(baseVal * 10 ** BASE.precision));
-          if (inUnits <= 0n) return;
           const result = chain(buying ? BUY_PATH : SELL_PATH, inUnits, slippagePermille);
           const out = buying ? BASE : QUOTE;
 
           renderRouteTable(result.steps);
+          // A leg guaranteed 0 has no floor, and the next leg would have nothing to sell
+          const dust = result.steps.findIndex(s => s.quote.minReceive <= 0n);
+          if (dust >= 0) {
+            const leg = result.steps[dust];
+            q('summaryMain').textContent = '—';
+            q('summarySub').textContent = `Amount too small: leg ${dust + 1} (${leg.hop.sell.short} → ${leg.hop.buy.short}) can round down to 0 ${leg.hop.buy.short}.`;
+            q('jsonPreview').textContent = '// Amount too small to build a transaction.';
+            return;
+          }
           q('summaryHeader').textContent = 'Estimated Receive';
           q('summaryMain').textContent = fmtAmount(out, result.expectedOut, true);
-          q('summarySub').textContent = `Guaranteed min: ${fmtAmount(out, result.minReceive, true)} (at ${slippagePct}% slippage)`;
+          const kept = result.steps.slice(0, -1)
+            .map(s => fmtAmount(s.hop.buy, s.quote.expectedOut - s.quote.minReceive)).join(' + ');
+          q('summarySub').textContent = `Guaranteed min: ${fmtAmount(out, result.minReceive, true)} (at ${slippagePct}% slippage) · about ${kept} stays in your account`;
 
           buildTransactionBundle(seq, result.steps.map(s => ({
-            pool: s.hop.pool, sellSat: s.sellUnits, sellId: s.hop.sell.id, minSat: s.fromMin.minReceive, buyId: s.hop.buy.id
+            pool: s.hop.pool, sellSat: s.sellUnits, sellId: s.hop.sell.id, minSat: s.quote.minReceive, buyId: s.hop.buy.id
           })));
         } catch (err) {
           blog(`Calculation error: ${err.message}`, 'error');
@@ -1339,15 +1368,15 @@
 
       function renderRouteTable(steps) {
         q('routeTableBody').innerHTML = steps.map((s, i) => {
-          const impact = (s.fromExp.priceImpactBps / 100).toFixed(2);
+          const impact = (s.quote.priceImpactBps / 100).toFixed(2);
           return `
           <tr>
             <td>Leg ${i + 1}</td>
             <td><code>${s.hop.pool}</code></td>
             <td>${isSats(s.hop.sell) ? 'sats' : s.hop.sell.short} → ${isSats(s.hop.buy) ? 'sats' : s.hop.buy.short}</td>
             <td>${fmtAmount(s.hop.sell, s.sellUnits)}${i ? ' (min)' : ''}</td>
-            <td>${fmtAmount(s.hop.buy, s.fromExp.expectedOut)}</td>
-            <td>${fmtAmount(s.hop.buy, s.fromMin.minReceive)}</td>
+            <td>${fmtAmount(s.hop.buy, s.quote.expectedOut)}</td>
+            <td>${fmtAmount(s.hop.buy, s.quote.minReceive)}</td>
             <td>${feeText(s.pool)}</td>
             <td class="${parseFloat(impact) > 1.0 ? 'impact-warn' : ''}">${impact}%</td>
           </tr>`;
@@ -1427,8 +1456,6 @@
         q('amountBaseLabel').textContent = currentMode === 'buy' ? `Estimated ${BASE.symbol} Receive` : `${BASE.symbol} to Sell`;
         q('amountQuoteSuffix').textContent = satMode() ? 'SATS' : QUOTE.short;
         q('amountQuoteInput').placeholder = satMode() ? '0' : (0).toFixed(QUOTE.dp);
-        q('chipsQuoteRow').hidden = satMode();
-        q('chipsSatRow').hidden = !satMode();
       }
 
       // The shared unit changed from prevUnit: convert the amount typed here between BTC and Satoshi
@@ -1446,7 +1473,7 @@
         q('btnModeBuy').className = `mode-btn ${mode === 'buy' ? 'active' : ''}`;
         q('btnModeSell').className = `mode-btn ${mode === 'sell' ? 'active' : ''}`;
         updateUnitLabels();
-        recalcSwap('quote');
+        recalcSwap();
       }
 
       // MAX: the whole balance, at full chain precision so it never rounds above what the account holds
@@ -1474,15 +1501,14 @@
       q('btnModeSell').addEventListener('click', () => setMode('sell'));
       q('amountQuoteInput').addEventListener('input', () => recalcSwap('quote'));
       q('amountBaseInput').addEventListener('input', () => recalcSwap('base'));
-      q('slippageInput').addEventListener('input', () => recalcSwap('quote'));
+      q('slippageInput').addEventListener('input', () => recalcSwap());
       root.querySelectorAll('[data-slip]').forEach(el => {
         el.addEventListener('click', () => {
           q('slippageInput').value = el.getAttribute('data-slip');
-          recalcSwap('quote');
+          recalcSwap();
         });
       });
       wireChips('chipsQuoteRow', 'quote');
-      wireChips('chipsSatRow', 'quote');
       wireChips('chipsBaseRow', 'base');
       q('availQuoteAction').addEventListener('click', () => fillMax('quote'));
       q('availBaseAction').addEventListener('click', () => fillMax('base'));
@@ -1533,7 +1559,7 @@
           updateUnitLabels();
           renderBalances();
           renderPriceBoard();
-          recalcSwap('quote');
+          recalcSwap();
         }
       };
     }
@@ -1747,9 +1773,8 @@
     showTab(firstKey);
     log(`Gateway Board initialized (${BOARD_KEYS.length} boards). Connecting to BitShares network...`, 'info');
 
-    // Standalone: the last account typed here, else one an old board remembered (open tab's first)
-    const legacyKeys = [active.CFG.legacyAccountKey, ...BOARD_KEYS.map(k => SWAP_BOARDS[k].legacyAccountKey)];
-    const saved = [ACCOUNT_KEY, ...legacyKeys, 'iob_account_id'].map(stored).find(Boolean);
+    // Standalone: the last account typed here, else one an old board remembered
+    const saved = [ACCOUNT_KEY, ...LEGACY_ACCOUNT_KEYS].map(stored).find(Boolean);
     if (saved && !accountText()) $('accountInput').value = saved;
 
     if (!B95.embedded) {

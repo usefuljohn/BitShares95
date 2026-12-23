@@ -11,10 +11,10 @@ that opens in its own window on the desktop.
 |---|---|
 | microDEX | Retro order book terminal, with laddered orders |
 | Pools Tracker | Liquidity pool TVL and swaps, with Beet wallet links |
-| Pool Stats Lite | BTC pool depth, LP share values, swap and deposit builder |
-| LP Router | 1- to 3-hop AMM routes across pools, built as one transaction |
-| PoolTool | One pool against its own order book: depth chart, market vs pool vs hybrid quotes, and LP deposits |
-| Gateway Board | Pool price boards (XRP·USDT, XRP·BTC, BTC·XAUT) with a buy / sell terminal |
+| Pool Explorer | XRP, XLM and BTC pools with TVL, 24 h volume and fee APR, your LP positions, and swaps between them through BTS |
+| Pool Stats Lite | The price of BTS in sats, the pools behind it, and a swap and deposit builder |
+| PoolTool | The best fill for a pair: its order book, its pool, a split of the two, or a route through up to three pools, with a depth chart and LP deposits |
+| Gateway Board | Pool price boards (XRP·BTC, XLM·BTC, EOS·BTC, XLM·XRP) with a buy / sell terminal |
 | FlashCascade | Credit-deal builders in one transaction: XRP and BTC shorts, LP cascades, refinancing, smartcoin mints, and the flash funds they use |
 | CreditFlow | Credit offer TVL and collateral dashboard |
 | ioBanker Gateway | IOB.XRP / IOB.XLM deposit addresses with your memo and balances |

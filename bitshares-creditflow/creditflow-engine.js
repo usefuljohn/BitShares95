@@ -29,45 +29,37 @@
     '3': { name: '3rd Gear - Gringotts Fiat' }
   };
 
-  // Scrub gateway/issuer prefixes from asset symbols (e.g. XBTSX.USDC -> USDC, IOB.XRP -> XRP).
-  // Preserves special symbols like XBTSX.A where the single-character symbol alone is ambiguous.
+  // Labels keep the issuer prefix (IOB.XRP, BTWTY.BTC): who issued a token is part of what it is worth.
+  // This used to strip it; it stays exported so existing callers keep working.
   function scrubAssetSymbol(sym) {
-    if (!sym || typeof sym !== 'string') return '';
-    if (sym === 'IOB.XRP') return 'XRP';
-    if (sym.startsWith('XBTSX.') && sym !== 'XBTSX.A') return sym.slice(6);
-    return sym;
+    return typeof sym === 'string' ? sym : '';
   }
 
+  // pricing 'feed' = BTS itself, at the USD feed below; 'pool' = priced in BTS through poolId, then to USD.
   const MONITORED_OFFERS = [
-    { offerId: '1.21.542', symbol: 'USDT', assetId: '1.3.5589', pricing: 'stable', category: 'USD-pegged', managedBy: 'bob', gear: '1', account: 'bit20' },
-    { offerId: '1.21.533', symbol: 'USDC', assetId: '1.3.5902', pricing: 'stable', category: 'USD-pegged', managedBy: 'bob', gear: '1', account: 'bit20' },
-    { offerId: '1.21.681', symbol: 'HONEST.USD', assetId: '1.3.5649', pricing: 'stable', category: 'USD-pegged', managedBy: 'bob', gear: '3', account: 'gringotts' },
-    { offerId: '1.21.593', symbol: 'BTS', assetId: '1.3.0', pricing: 'direct', poolId: '1.19.48', quoteAssetId: '1.3.5589', category: 'Crypto', managedBy: 'bob', gear: '2', account: 'bit20' },
-    { offerId: '1.21.670', symbol: 'XRP', assetId: '1.3.5537', pricing: 'chained', poolId: '1.19.133', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Crypto', managedBy: 'bob', gear: '2', account: 'gringotts' },
-    { offerId: '1.21.672', symbol: 'XAUT', assetId: '1.3.6139', pricing: 'direct', poolId: '1.19.473', quoteAssetId: '1.3.5589', category: 'Commodity', managedBy: 'human' },
-    { offerId: '1.21.669', symbol: 'bitRUBLE', assetId: '1.3.1325', pricing: 'chained', poolId: '1.19.231', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Fiat', managedBy: 'bob', gear: '3', account: 'gringotts' },
-    { offerId: '1.21.674', symbol: 'BITEUR', assetId: '1.3.120', pricing: 'chained', poolId: '1.19.59', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Fiat', managedBy: 'bob', gear: '3', account: 'gringotts' },
-    { offerId: '1.21.686', symbol: 'bitJPY', assetId: '1.3.119', pricing: 'chained', poolId: '1.19.186', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Fiat', managedBy: 'bob', gear: '3', account: 'gringotts' },
-    { offerId: '1.21.667', symbol: 'XBTSX.A', assetId: '1.3.6620', pricing: 'chained', poolId: '1.19.532', quoteAssetId: '1.3.0', chainedPoolId: '1.19.48', chainedQuoteAssetId: '1.3.5589', category: 'Crypto', managedBy: 'human' }
+    { offerId: '1.21.670', symbol: 'IOB.XRP', assetId: '1.3.5537', pricing: 'pool', poolId: '1.19.133', category: 'Crypto', managedBy: 'bob', gear: '2', account: 'gringotts-wizarding-bank' },
+    { offerId: '1.21.689', symbol: 'BTWTY.BTC', assetId: '1.3.6637', pricing: 'pool', poolId: '1.19.539', category: 'Crypto', managedBy: 'bob', gear: '2', account: 'gringotts-wizarding-bank' },
+    { offerId: '1.21.593', symbol: 'BTS', assetId: '1.3.0', pricing: 'feed', category: 'Crypto', managedBy: 'bob', gear: '2', account: 'bit20' }
   ];
   // Other people's offers, shown only by pages that ask for them (offers.html);
-  // credit-3d and other callers stay on MONITORED_OFFERS
-  const EXTERNAL_OFFERS = [
-    { offerId: '1.21.687', symbol: 'USDT', assetId: '1.3.5589', pricing: 'stable', category: 'USD-pegged', managedBy: 'external', account: 'akledirs-account' },
-    { offerId: '1.21.688', symbol: 'XBTSX.USDC', assetId: '1.3.5902', pricing: 'stable', category: 'USD-pegged', managedBy: 'external', account: 'akledirs-account' }
-  ];
-  [...MONITORED_OFFERS, ...EXTERNAL_OFFERS].forEach(cfg => { cfg.symbol = scrubAssetSymbol(cfg.symbol); });
+  // credit-3d and other callers stay on MONITORED_OFFERS. None at the moment.
+  const EXTERNAL_OFFERS = [];
 
   const CR_FLOOR_PCT = 110;            // Bob's cr_patrol DEFAULT_THRESHOLD
   const DEAL_PAGE_LIMIT = 101;         // Node-configured max for get_credit_deals_by_offer_id
 
-  const REFERENCE_POOL_IDS = [
-    '1.19.0', '1.19.248', '1.19.48', '1.19.133', '1.19.473',
-    '1.19.539', '1.19.399', '1.19.116', '1.19.44', '1.19.465', '1.19.501',
-    '1.19.507', '1.19.530', '1.19.231', '1.19.59', '1.19.63', '1.19.468', '1.19.532',
-    '1.19.186'
-  ];
-  const REFERENCE_ASSET_IDS = ['1.3.0', '1.3.5589', '1.3.5902', '1.3.3291', '1.3.5773', '1.3.6139', '1.3.6520', '1.3.6235', '1.3.5649', '1.3.5537', '1.3.1325', '1.3.120', '1.3.6620'];
+  // BTS/USD comes from the median price feed of HONEST.USD. XBTSX.USDT and XBTSX.USDC, the old $1
+  // anchors, were over-issued in the December 2026 XBTS exploit, so nothing is priced through them.
+  // Use neither HONEST.USD's pool (1.19.43) nor its current_feed: the coin is in individual
+  // settlement and both are several times off the dollar.
+  const BTS_ID = '1.3.0';
+  const TWENTIX_ID = '1.3.3291';
+  const USD_FEED_ASSET_ID = '1.3.5649';  // HONEST.USD
+  const USD_FEED_ID = '2.4.294';         // its bitasset data, which holds the feed
+
+  // BTS pools of IOB.XRP, BTWTY.BTC and TWENTIX. Pools behind LP-token collateral are found at run time.
+  const REFERENCE_POOL_IDS = ['1.19.133', '1.19.539', '1.19.0'];
+  const REFERENCE_ASSET_IDS = [BTS_ID, USD_FEED_ASSET_ID, TWENTIX_ID, '1.3.5537', '1.3.6637'];
 
   // Connection state
   let currentWebSocket = null;
@@ -232,7 +224,7 @@
   function clearDynamicCache() {
     for (const key of objectCache.keys()) {
       // Keep immutable asset metadata (1.3.x) while evicting mutable objects:
-      // 1.21.x (credit offers), 1.19.x (liquidity pools), 2.3.x (dynamic asset data)
+      // 1.21.x (credit offers), 1.19.x (liquidity pools), 2.3.x (dynamic asset data), 2.4.x (USD feed)
       if (!key.startsWith('1.3.')) {
         objectCache.delete(key);
       }
@@ -300,15 +292,9 @@
       precision = assetObjs[offerObj.asset_type].precision;
     }
     if (!precision) {
-      if (offerObj.asset_type === '1.3.5589' || offerObj.asset_type === '1.3.5902' || offerObj.id === '1.21.533' || offerObj.id === '1.21.542' || offerObj.asset_type === '1.3.6139' || offerObj.asset_type === '1.3.6620') {
-        precision = 6;
-      } else if (offerObj.asset_type === '1.3.5649') {
-        precision = 7;
-      } else if (offerObj.asset_type === '1.3.120') {
-        precision = 4;
-      } else {
-        precision = 5;
-      }
+      if (offerObj.asset_type === '1.3.6637') precision = 8;
+      else if (offerObj.asset_type === '1.3.5537') precision = 4;
+      else precision = 5;
     }
 
     const numAvail = parseFloat(rawAvail) || 0;
@@ -357,31 +343,13 @@
     return humanQuote / humanBase;
   }
 
-  function getTwentixUsdPrice(poolMap, assetCache) {
-    const pool248 = poolMap['1.19.248'];
-    if (pool248) {
-      const directPrice = getLpUnitPrice(pool248, '1.3.5902', assetCache);
-      if (directPrice > 0) return directPrice;
-    }
-
-    const pool0 = poolMap['1.19.0'];
-    const pool48 = poolMap['1.19.48'];
-    if (pool0 && pool48) {
-      const btsUsd = getLpUnitPrice(pool48, '1.3.5589', assetCache);
-      const isBtsA = pool0.asset_a === '1.3.0';
-      const isBtsB = pool0.asset_b === '1.3.0';
-      if ((isBtsA || isBtsB) && btsUsd > 0) {
-        const rawBts = isBtsA ? parseFloat(pool0.balance_a) : parseFloat(pool0.balance_b);
-        const rawTwentix = isBtsA ? parseFloat(pool0.balance_b) : parseFloat(pool0.balance_a);
-        if (rawTwentix > 0) {
-          const btsPrec = assetCache['1.3.0']?.precision ?? 5;
-          const twentixPrec = assetCache['1.3.3291']?.precision ?? 5;
-          const btsPerTwentix = (rawBts / Math.pow(10, btsPrec)) / (rawTwentix / Math.pow(10, twentixPrec));
-          return btsPerTwentix * btsUsd;
-        }
-      }
-    }
-    return 0;
+  // USD per BTS from the median feed; 0 when no valid feed is published
+  function getBtsUsdPrice(poolMap, assetCache) {
+    const feed = poolMap[USD_FEED_ID]?.median_feed?.settlement_price;
+    if (feed?.base?.asset_id !== USD_FEED_ASSET_ID || feed.quote?.asset_id !== BTS_ID) return 0;
+    const usd = parseFloat(feed.base.amount) / Math.pow(10, assetCache[USD_FEED_ASSET_ID]?.precision ?? 4);
+    const bts = parseFloat(feed.quote.amount) / Math.pow(10, assetCache[BTS_ID]?.precision ?? 5);
+    return usd > 0 && bts > 0 ? usd / bts : 0;
   }
 
   /**
@@ -391,29 +359,12 @@
     if (!assetId || visited.has(assetId)) return 0;
     visited.add(assetId);
 
-    // 1. USD Stablecoins (USDT, USDC, HONEST.USD, BITUSD)
-    if (assetId === '1.3.5589' || assetId === '1.3.5902' || assetId === '1.3.5649' || assetId === '1.3.121') {
-      return 1.0;
-    }
-
-    // 2. Native BTS (1.3.0) via BTS/USDT pool 1.19.48
-    if (assetId === '1.3.0') {
-      const pool48 = poolMap['1.19.48'];
-      if (pool48) {
-        const btsUsd = getLpUnitPrice(pool48, '1.3.5589', assetCache);
-        if (btsUsd > 0) return btsUsd;
-      }
-    }
-
-    // 3. TWENTIX (1.3.3291)
-    if (assetId === '1.3.3291') {
-      const twentixPrice = getTwentixUsdPrice(poolMap, assetCache);
-      if (twentixPrice > 0) return twentixPrice;
-    }
+    // 1. BTS, through the USD feed
+    if (assetId === BTS_ID) return getBtsUsdPrice(poolMap, assetCache);
 
     const meta = assetCache[assetId];
 
-    // 4. LP Token Intrinsic Valuation (via for_liquidity_pool)
+    // 2. LP Token Intrinsic Valuation (via for_liquidity_pool)
     const lpPoolId = meta?.for_liquidity_pool;
     if (lpPoolId && poolMap[lpPoolId]) {
       const pool = poolMap[lpPoolId];
@@ -453,27 +404,15 @@
       }
     }
 
-    // 5. Liquid Asset Reference Pools & Secondary Pool Lookups
-    for (const pool of Object.values(poolMap)) {
-      if (!pool || !pool.balance_a || !pool.balance_b) continue;
-      if (pool.asset_a === assetId || pool.asset_b === assetId) {
-        const quoteId = pool.asset_a === assetId ? pool.asset_b : pool.asset_a;
-        if (quoteId === '1.3.5589' || quoteId === '1.3.5902') {
-          const directPrice = getLpUnitPrice(pool, quoteId, assetCache);
-          if (directPrice > 0) return directPrice;
-        } else if (quoteId === '1.3.0') {
-          const btsUsd = getAssetUsdPrice('1.3.0', poolMap, assetCache, dynCache, new Set(visited));
-          const priceInBts = getLpUnitPrice(pool, quoteId, assetCache);
-          if (priceInBts > 0 && btsUsd > 0) {
-            return priceInBts * btsUsd;
-          }
-        } else if (quoteId === '1.3.3291') {
-          const twentixUsd = getAssetUsdPrice('1.3.3291', poolMap, assetCache, dynCache, new Set(visited));
-          const priceInTwentix = getLpUnitPrice(pool, quoteId, assetCache);
-          if (priceInTwentix > 0 && twentixUsd > 0) {
-            return priceInTwentix * twentixUsd;
-          }
-        }
+    // 3. Pools against BTS, then against TWENTIX. Reference pools come first in poolMap, so they win.
+    for (const quoteId of [BTS_ID, TWENTIX_ID]) {
+      if (quoteId === assetId) continue;
+      for (const pool of Object.values(poolMap)) {
+        if (!pool || (pool.asset_a !== assetId && pool.asset_b !== assetId)) continue;
+        const priceInQuote = getLpUnitPrice(pool, quoteId, assetCache);
+        if (priceInQuote <= 0) continue;
+        const quoteUsd = getAssetUsdPrice(quoteId, poolMap, assetCache, dynCache, new Set(visited));
+        if (quoteUsd > 0) return priceInQuote * quoteUsd;
       }
     }
 
@@ -487,20 +426,13 @@
     let unitPrice = 0;
     let source = '';
 
-    if (cfg.pricing === 'stable') {
-      unitPrice = 1.0;
-      source = 'stable USD (1:1)';
-    } else if (cfg.pricing === 'direct' && cfg.poolId && poolMap[cfg.poolId]) {
-      const pool = poolMap[cfg.poolId];
-      unitPrice = getLpUnitPrice(pool, cfg.quoteAssetId, assetCache);
-      source = `LP ${cfg.poolId}`;
-    } else if (cfg.pricing === 'chained' && cfg.poolId && cfg.chainedPoolId && poolMap[cfg.poolId] && poolMap[cfg.chainedPoolId]) {
-      const pool1 = poolMap[cfg.poolId];
-      const pool2 = poolMap[cfg.chainedPoolId];
-      const price1 = getLpUnitPrice(pool1, cfg.quoteAssetId, assetCache);
-      const price2 = getLpUnitPrice(pool2, cfg.chainedQuoteAssetId, assetCache);
-      unitPrice = price1 * price2;
-      source = `LP ${cfg.poolId} → ${cfg.chainedPoolId}`;
+    const btsUsd = getBtsUsdPrice(poolMap, assetCache);
+    if (cfg.pricing === 'feed') {
+      unitPrice = btsUsd;
+      source = 'HONEST.USD feed';
+    } else if (cfg.pricing === 'pool' && poolMap[cfg.poolId]) {
+      unitPrice = getLpUnitPrice(poolMap[cfg.poolId], BTS_ID, assetCache) * btsUsd;
+      source = `LP ${cfg.poolId} × HONEST.USD feed`;
     }
 
     // Fallback to recursive universal valuation if price was zero or missing
@@ -558,9 +490,9 @@
     // Invalidate dynamic on-chain objects so fresh balances/pools are retrieved
     clearDynamicCache();
 
-    // 1. Fetch Monitored Offers & Initial Reference Pools
+    // 1. Fetch Monitored Offers, Initial Reference Pools & the USD feed
     const offerIds = offers.map(o => o.offerId);
-    const rawObjects = await rpcGetObjects([...offerIds, ...REFERENCE_POOL_IDS]);
+    const rawObjects = await rpcGetObjects([...offerIds, ...REFERENCE_POOL_IDS, USD_FEED_ID]);
     let poolsMap = Object.assign({}, rawObjects);
 
     // 2. Fetch Active Deals for monitored offers (all pages)
@@ -718,7 +650,7 @@
 
       collateralBreakdown.push({
         assetId,
-        symbol: scrubAssetSymbol(meta.symbol),
+        symbol: meta.symbol,
         humanAmount,
         unitPrice,
         usdVal,

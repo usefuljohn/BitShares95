@@ -32,7 +32,7 @@ Load the two shared helpers:
 | `B95.onContext(cb)` | Calls `cb(ctx)` now and whenever it changes. `ctx.account` is `{ name, id }` or `null`; `ctx.node` has the connection status. |
 | `B95.rpc(method, params, { api })` | A read-only node call. The API defaults to the database API. |
 | `B95.notify(title, msg)` | A desktop notification. |
-| `B95.openApp(id)` | Opens another app, for example `B95.openApp('lprouter')`. |
+| `B95.openApp(id)` | Opens another app, for example `B95.openApp('pooltool')`. |
 | `B95.login()` | Opens the desktop's login window. |
 
 Your app also works when opened in its own tab. `B95.rpc` then opens its own node

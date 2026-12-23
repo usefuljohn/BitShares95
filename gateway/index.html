@@ -630,7 +630,7 @@
       <div class="actions-right">
         <button class="btn" id="btn-refresh-balances">🔄 Refresh Balances</button>
         <button class="btn" id="btn-open-pps">📈 ioBanker LP PPS</button>
-        <button class="btn btn-primary" id="btn-open-pools">🔀 Open LP Router</button>
+        <button class="btn btn-primary" id="btn-open-pools">📐 Swap in PoolTool</button>
       </div>
     </div>
 
@@ -941,7 +941,7 @@
       });
 
       btnOpenPools.addEventListener('click', () => {
-        B95.openApp('lprouter');
+        B95.openApp('pooltool');
       });
 
       if (btnOpenPps) btnOpenPps.addEventListener('click', openPpsWindow);

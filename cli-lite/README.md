@@ -1,65 +1,52 @@
-# BitShares DEX Pool Statistics & Tx Generator (`cli-lite`)
+# BTS in Sats (`cli-lite`)
 
-A lean, zero-dependency, **single-file** dashboard and transaction generator for BitShares DEX liquidity pools.
-
----
+The price of BTS in satoshis, read from the BTS / BTWTY.BTC liquidity pool on the BitShares DEX,
+with a swap and deposit builder for the pools behind it. On the desktop it opens as
+**Pool Stats Lite**.
 
 ## Running it
 
-Part of the BitShares Workstation desktop: open it from the desktop icon or app menu. It reads
-the chain through the desktop's node connection and fills in the logged-in account
-(`../shared/b95-bridge.js`). Opened on its own (Pop-out, or `index.html` as a file),
-the bridge connects to a public node itself.
+Part of the BitShares95 desktop: open it from the desktop icon or app menu. It reads the chain
+through the desktop's node connection and fills in the logged-in account
+(`../shared/b95-bridge.js`). Opened on its own (Pop-out), the bridge connects to a public node
+itself.
 
-Transactions are saved as BeetVault requests (`../shared/beetvault.js`): upload the
-file on BeetVault's Local JSON file page and sign there. BeetVault fills in fees and
-the reference block.
+## Where the price comes from
 
----
+| Pool | Pair | Used for |
+|---|---|---|
+| `1.19.539` | BTS / BTWTY.BTC | The headline price: BTWTY.BTC reserve in sats / BTS reserve |
+| `1.19.540` | TWENTIX / BTWTY.BTC | Second price, first leg: sats per TWENTIX |
+| `1.19.0` | BTS / TWENTIX | Second price, second leg: BTS per TWENTIX |
 
-## 🚀 Features
+- **Second price.** Sats per TWENTIX divided by BTS per TWENTIX gives BTS in sats again, from
+  reserves the headline price doesn't touch. The app shows the gap between the two and whether it
+  is wider than the three pools' fees added together. Market fees are not counted.
+- **Spot prices.** Both are reserve ratios before fees and price impact. The builder quotes what a
+  trade of a given size would get.
+- **Sats means BTWTY.BTC.** One unit of BTWTY.BTC is counted as one sat, so the price is right only
+  while BTWTY.BTC is worth a bitcoin. Both prices rest on it, so the gap between them won't show if
+  it isn't.
+- **No stand-ins.** If a pool is missing, empty or not the expected pair, its price is a dash. If a
+  refresh fails, the last prices stay up with the time they were read.
 
-1. **Headline BTS / BTC Price**:
-   - Live price in satoshis derived from reference pool `1.19.58` (BTS / XBTSX.BTC).
-2. **20 Monitored Liquidity Pools**:
-   - **BTC Pools** (16 pairs: BTS/BTC, EOS, ETH, DOGE, HIVE, USDT, XRP, TWENTIX, etc.).
-   - **Other Pools** (BTS/TWENTIX, TWENTIX/XRP, BTS/CNY, BTS/USD).
-   - **All Pools** combined view.
-   - **BTC Compare**: the two BTS / BTC pools side by side, `1.19.58` (BTS / XBTSX.BTC) and
-     `1.19.539` (BTS / BTWTY.BTC): reserves, sats/BTS and BTS/BTC, BTC depth, LP share USD, the
-     capitalization-weighted sats/BTS average, and the BTWTY.BTC / XBTSX.BTC spread (within ±0.25%
-     it reads as parity; it is a raw price gap, so pool and market fees on both legs come off any
-     arbitrage). Each pool card opens the swap or deposit builder. This tab replaced the separate
-     BTC Lite app.
-3. **Advanced DEX Metrics**:
-   - **BTC Value Depth**: `2 × balance_BTC`.
-   - **Total BTC Value Staked**: Sum of depths across all BTC pools.
-   - **LP Share Value (USD)**: Derived through reference pools `1.19.48` (BTS/USDT) and `1.19.58` (BTS/BTC).
-     A pool with a BTS leg is valued from that leg, so BTWTY.BTC isn't assumed to trade at XBTSX.BTC's price.
-   - Multi-column sorting (Depth, Name, Price, LP USD value) and search filter.
-4. **BeetVault Request Output**:
-   - Click **Tx JSON ⚡** on any pool row to open the interactive builder.
-   - Builds a BeetVault request (account name or ID) for:
-     - **Op 63 (`liquidity_pool_exchange`)**: AMM swap with slippage protection.
-     - **Op 61 (`liquidity_pool_deposit`)**: Proportional LP deposit.
-   - One-click **Copy JSON** and **Download JSON**.
-5. **Table Data Export**:
-   - Export live table metrics as JSON for bots or CLI consumption.
+Pool size is twice the pool's BTC side, or twice its BTS side at the headline price. An LP share is
+pool size divided by share supply.
 
----
+## Transactions
 
-## 📁 Repository Structure
+**Swap** (op 63, `liquidity_pool_exchange`) and **Deposit** (op 61, `liquidity_pool_deposit`) build
+a BeetVault request (`../shared/beetvault.js`) to sign by deeplink, or to download or copy as JSON.
+BeetVault fills in fees and the reference block.
 
-```
-cli-lite/
-├── index.html    # Standalone single-file app (HTML + CSS + JS)
-├── README.md     # Documentation & usage guide
-└── LICENSE       # MIT License
-```
+- The amount starts at about 1% of the pool and resets whenever the asset being typed changes.
+- A swap shows its price impact, and warns from 5%. Slippage tolerance covers the price moving
+  before the swap lands. It does not cover the impact of the swap itself.
 
+## Export
 
----
+**Export JSON** saves the two prices and each pool's reserves, fee, size in sats and LP share value.
 
-## 📜 License
+## License
 
-MIT License.
+MIT, see [LICENSE](LICENSE).

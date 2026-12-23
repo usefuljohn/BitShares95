@@ -182,6 +182,66 @@
         return roundUp ? ceilDiv(amount * other, bal) : (amount * other) / bal;
     }
 
+    // ---------- multi-hop routes ----------
+    /**
+     * Every path of 1 to `maxHops` pools from one asset to another, as [{ pool, inId, outId }, ...].
+     * No asset is visited twice, so no pool is either: the legs never move each other's price.
+     * A pool with an empty side is skipped.
+     *
+     * @param {Iterable<Object>} pools - Chain pool objects
+     */
+    function findRoutes(pools, fromId, toId, maxHops = 3) {
+        const usable = [...pools].filter(p => p && big(p.balance_a) > 0n && big(p.balance_b) > 0n);
+        const found = [];
+        const walk = (at, seen, path) => {
+            for (const pool of usable) {
+                if (!poolHas(pool, at)) continue;
+                const next = otherAsset(pool, at);
+                if (seen.has(next)) continue;
+                const legs = [...path, { pool, inId: at, outId: next }];
+                if (next === toId) found.push(legs);
+                else if (legs.length < maxHops) walk(next, new Set(seen).add(next), legs);
+            }
+        };
+        if (fromId !== toId) walk(fromId, new Set([fromId]), []);
+        return found;
+    }
+
+    /**
+     * Quote for a route built as one transaction of op 63 legs.
+     *
+     * An operation's amount_to_sell is fixed when the transaction is signed, so each leg sells the
+     * leg before's minReceive: the one amount that is certain to have arrived. What that leg pays
+     * above its minimum stays in the account as the hub asset (`leftover`). expectedOut and
+     * minReceive are therefore the last leg's own, for the amount it really sells, and minReceive is
+     * the last operation's min_to_receive.
+     *
+     * @param {Array} route - One path from findRoutes
+     * @param {BigInt|number|string} amountIn - Satoshis of the first asset
+     * @param {BigInt|number} [slippagePermille=10] - Slippage tolerance of every leg
+     * @param {Object} [assets={}] - Map of asset objects by ID for market fees
+     * @returns {Object|null} { amountIn, expectedOut, minReceive, legs }, or null when a leg pays nothing.
+     *   A leg is { poolId, inId, outId, amountIn, expectedOut, minReceive, leftover, takerFeeBps, priceImpactBps }
+     */
+    function quoteRoute(route, amountIn, slippagePermille = DEFAULT_SLIPPAGE_PERMILLE, assets = {}) {
+        const legs = [];
+        let sell = big(amountIn);
+        for (const { pool, inId, outId } of route) {
+            const q = calculatePoolSwap(pool, sell, inId, slippagePermille, assets);
+            if (q.expectedOut <= 0n || q.minReceive <= 0n) return null;
+            legs.push({
+                poolId: pool.id, inId, outId, amountIn: sell,
+                expectedOut: q.expectedOut, minReceive: q.minReceive, leftover: q.expectedOut - q.minReceive,
+                takerFeeBps: q.takerFeeBps, priceImpactBps: q.priceImpactBps
+            });
+            sell = q.minReceive;
+        }
+        if (!legs.length) return null;
+        const last = legs[legs.length - 1];
+        last.leftover = 0n; // the bought asset: all of it is the result
+        return { amountIn: big(amountIn), expectedOut: last.expectedOut, minReceive: last.minReceive, legs };
+    }
+
     // ---------- pool state after a swap ----------
     /**
      * Pool reserves after the swap `quote` (from calculatePoolSwap) executes.
@@ -634,6 +694,8 @@
         reserves,
         marketFee,
         calculatePoolSwap,
+        findRoutes,
+        quoteRoute,
         pairedAmount,
         poolAfterSwap,
         estimateDeposit,

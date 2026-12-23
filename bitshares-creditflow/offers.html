@@ -531,7 +531,7 @@
     }
 
     function fmtAmt(v) {
-      return v.toLocaleString('en-US', { maximumFractionDigits: v !== 0 && Math.abs(v) < 0.01 ? 6 : 2 });
+      return v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) < 1 ? 8 : 2 });
     }
 
     async function refreshAllData() {
@@ -674,7 +674,7 @@
           } else if (evalRes.unitPrice >= 0.0001) {
             priceStr = `$${evalRes.unitPrice.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`;
           } else {
-            priceStr = `$${evalRes.unitPrice.toExponential(4)}`;
+            priceStr = `$${evalRes.unitPrice.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 })}`;
           }
         }
 

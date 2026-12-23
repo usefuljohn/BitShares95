@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="../shared/fonts.css">
+  <title>Pool Explorer - XRP, XLM & BTC pools on BitShares</title>
+  <!--
+    Pool Explorer: XRP, XLM and BTC pool metrics, an account's LP positions, and swaps through BTS.
+    Reads (B95.rpc): get_liquidity_pools, get_objects, get_account_balances, get_dynamic_global_properties,
+    get_global_properties. Writes nothing: swaps (op 63) leave as BeetVault requests.
+    Pools and tokens are listed in explorer-engine.js.
+  -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f1a; --surface: #111827; --surface2: #1a2235; --surface3: #212c45;
+      --border: #1e2d45; --border2: #2d3f60;
+      --accent: #88c0d0; --green: #34d399; --red: #f87171; --yellow: #fbbf24;
+      --text: #eceff4; --text-dim: #d8dee9; --text-mute: #9aa3b5;
+      --xrp: #4d8fd4; --xlm: #3da88e; --btc: #f7931a;
+      --mono: var(--font-mono);
+    }
+    [hidden] { display: none !important; }
+    body { font: 13px/1.5 var(--font-ui); background: var(--bg); color: var(--text); min-height: 100vh; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 14px 18px; }
+    .mono { font-family: var(--mono); }
+    .mute { color: var(--text-mute); }
+
+    header { border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 5; }
+    .bar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+    h1 { font-size: 16px; font-weight: 700; margin-right: auto; }
+    .pill { font-size: 11px; font-weight: 600; color: var(--text-dim); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; }
+    .pill::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--yellow); }
+    .pill.ok::before { background: var(--green); }
+    .pill.off::before { background: var(--red); }
+
+    button, input, select { font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 7px 11px; }
+    button { font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button:hover:not(:disabled) { background: var(--surface3); border-color: var(--accent); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.primary { background: #2b4c7e; border-color: #3b82f6; }
+    button.primary:hover:not(:disabled) { background: #3b82f6; }
+    input, select { font-family: var(--mono); min-width: 0; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .tabs { display: flex; gap: 6px; margin-right: auto; }
+    .tabs button[aria-pressed=true], .chips button[aria-pressed=true] { background: var(--surface3); border-color: var(--accent); }
+    .tabs button[aria-pressed=false], .chips button[aria-pressed=false] { background: none; border-color: transparent; color: var(--text-mute); }
+    .account { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .account input { width: 190px; }
+    #account-out { min-width: 74px; font-family: var(--mono); font-size: 11px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 14px; }
+    .chips { display: flex; gap: 4px; margin-bottom: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .stats .card { margin: 0; padding: 12px 14px; }
+    .label { font-size: 11px; font-weight: 600; color: var(--text-mute); }
+    .value { font: 700 18px/1.35 var(--mono); }
+    .sub { font-size: 11px; color: var(--text-mute); font-family: var(--mono); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 11px; font-weight: 600; color: var(--text-mute); text-align: right; padding: 0 0 8px 14px; }
+    td { padding: 9px 0 9px 14px; border-top: 1px solid var(--border); text-align: right; font-family: var(--mono); font-size: 12px; vertical-align: top; }
+    th:first-child, td:first-child { text-align: left; padding-left: 0; }
+    td:first-child { font-family: var(--font-ui); }
+    .name { font-weight: 600; font-size: 13px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+    .dot.XRP { background: var(--xrp); } .dot.XLM { background: var(--xlm); } .dot.BTC { background: var(--btc); }
+    .share { height: 3px; margin-top: 5px; background: var(--surface3); border-radius: 2px; }
+    .share i { display: block; height: 100%; margin-left: auto; border-radius: 2px; background: var(--accent); }
+    .none { text-align: center; padding: 28px 12px; color: var(--text-mute); }
+
+    .swap { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 14px; align-items: start; }
+    .field { display: block; margin-bottom: 14px; }
+    .field > .label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .row { display: flex; gap: 8px; }
+    .row > input, .row > select { flex: 1; }
+    .kv { display: grid; grid-template-columns: max-content 1fr; gap: 5px 16px; margin-bottom: 12px; }
+    .kv dt { color: var(--text-mute); }
+    .kv dd { font-family: var(--mono); text-align: right; }
+    .kv dd.big { font-size: 17px; font-weight: 700; color: var(--green); line-height: 1.2; }
+    .msgs { list-style: none; margin: 12px 0; font-size: 12px; }
+    .msgs:empty { display: none; }
+    .err { color: var(--red); } .warn { color: var(--yellow); } .ok { color: var(--green); }
+    .confirm { display: flex; gap: 8px; align-items: center; margin: 12px 0; color: var(--red); font-weight: 600; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    details { margin-top: 12px; font-size: 12px; color: var(--text-mute); }
+    summary { cursor: pointer; }
+    details p { margin-top: 8px; max-width: 75ch; }
+    pre { margin-top: 8px; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+          font: 11px/1.5 var(--mono); color: var(--text-dim); background: var(--surface2); border-radius: 6px; }
+    #error { border-color: var(--red); color: var(--red); }
+
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .swap { grid-template-columns: minmax(0, 1fr); }
+      #updated { display: none; }
+      .account { width: 100%; } .account input { flex: 1; }
+      thead { display: none; }
+      tr { display: block; padding: 10px 0; border-top: 1px solid var(--border); }
+      tbody tr:first-child { border-top: 0; padding-top: 0; }
+      td, td:first-child { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; }
+      td[data-label]::before { content: attr(data-label); font-family: var(--font-ui); color: var(--text-mute); }
+      .share { display: none; }
+    }
+  </style>
+  <link rel="stylesheet" href="../shared/phone.css">
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <h1>Pool Explorer</h1>
+      <span class="sub" id="updated"></span>
+      <span class="pill" id="node">Connecting</span>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+    <div class="wrap bar" style="padding-top:0">
+      <nav class="tabs">
+        <button type="button" data-tab="pools" aria-pressed="true">Pools</button>
+        <button type="button" data-tab="lp" aria-pressed="false">My LP</button>
+        <button type="button" data-tab="swap" aria-pressed="false">Swap</button>
+      </nav>
+      <label class="account"><span class="mute">Account</span>
+        <input id="account" placeholder="name or 1.2.x" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <span id="account-out" role="status"></span>
+      </label>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card" id="error" role="alert" hidden></div>
+
+    <section id="tab-pools">
+      <nav class="chips" id="chips"></nav>
+      <div class="stats">
+        <div class="card"><div class="label" id="price-label">Token price</div><div class="value" id="price">—</div><div class="sub" id="price-sub"></div></div>
+        <div class="card"><div class="label">TVL</div><div class="value" id="tvl">—</div><div class="sub" id="tvl-sub"></div></div>
+        <div class="card"><div class="label">24h swap volume</div><div class="value" id="volume">—</div><div class="sub" id="volume-sub"></div></div>
+        <div class="card"><div class="label">24h fees to LPs</div><div class="value" id="fees">—</div><div class="sub" id="fees-sub"></div></div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Pool</th><th>Reserves</th><th>Price</th><th>Swap fee</th><th>24h volume</th><th>Fee APR</th><th>TVL</th></tr></thead>
+          <tbody id="pools"></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>How these figures work</summary>
+        <p>TVL is twice the XRP, XLM or BTC side of a pool, priced in BTS by that token's own BTS pool. No outside price feed is used.</p>
+        <p>Volume and fees are the node's own 24-hour pool statistics. Fee APR is that day's fees × 365 ÷ TVL: not compounded, and one busy or quiet day moves it a lot. It ignores losses from price moves between the two assets.</p>
+      </details>
+    </section>
+
+    <section id="tab-lp" hidden>
+      <div class="card">
+        <div class="label">LP value</div><div class="value" id="lp-total">—</div><div class="sub" id="lp-sub"></div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Pool</th><th>Shares</th><th>Share of pool</th><th>Redeems for</th><th>Value</th></tr></thead>
+          <tbody id="positions"></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>What's counted</summary>
+        <p>LP shares sitting in the account for the pools in this app. Shares pledged as collateral in a credit deal aren't in the account's balance, so they aren't shown. Amounts are what a withdrawal pays now, after the pool's withdrawal fee.</p>
+      </details>
+    </section>
+
+    <section id="tab-swap" class="swap" hidden>
+      <div class="card">
+        <div class="field">
+          <div class="label"><span>Sell</span><span>Receive</span></div>
+          <div class="row">
+            <select id="from" aria-label="Sell"></select>
+            <button id="flip" type="button" aria-label="Reverse direction">⇄</button>
+            <select id="to" aria-label="Receive"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="amount"><span>Amount to sell</span><span id="available"></span></label>
+          <div class="row">
+            <input id="amount" inputmode="decimal" placeholder="0.0" autocomplete="off">
+            <button id="max" type="button" disabled>Max</button>
+          </div>
+        </div>
+        <label class="field" style="margin-bottom:0">
+          <span class="label">Slippage tolerance per leg (%)</span>
+          <input id="slippage" inputmode="decimal" value="0.5" autocomplete="off" style="width:100%">
+        </label>
+        <div class="actions" id="router-row" hidden>
+          <button id="router" type="button">Other assets or routes: PoolTool</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="swap-empty" class="none">Enter an amount to see the route.</div>
+        <div id="swap-quote" hidden>
+          <dl class="kv">
+            <dt>You receive about</dt><dd class="big" id="q-out"></dd>
+            <dt>At least</dt><dd id="q-min"></dd>
+            <dt>BTS left over</dt><dd id="q-left"></dd>
+            <dt>Below pool price, fees included</dt><dd id="q-loss"></dd>
+            <dt>Network fees</dt><dd id="q-fee"></dd>
+          </dl>
+          <table>
+            <thead><tr><th>Pool</th><th>Sells</th><th>Gets about</th><th>At least</th><th>Fee</th><th>Impact</th></tr></thead>
+            <tbody id="legs"></tbody>
+          </table>
+        </div>
+        <ul class="msgs" id="msgs"></ul>
+        <label class="confirm" id="confirm" hidden><input type="checkbox" id="accept"><span id="accept-text"></span></label>
+        <div class="actions">
+          <button class="primary" id="sign" type="button" disabled>Sign in Beet</button>
+          <button id="save" type="button" disabled>Download JSON</button>
+          <button id="copy" type="button" disabled>Copy JSON</button>
+          <button id="copy-link" type="button" disabled>Copy deeplink</button>
+        </div>
+        <details id="preview">
+          <summary>Request JSON</summary>
+          <pre id="json">—</pre>
+        </details>
+        <details>
+          <summary>How the swap works</summary>
+          <p>Both legs go in one transaction, so either both happen or neither does. The second leg sells only what the first one guarantees; anything above that stays in your account as BTS. Nothing is signed here: BeetVault shows the transaction, sets the network fees and signs it.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script src="../shared/b95-bridge.js"></script>
+  <script src="../shared/beetvault.js"></script>
+  <script src="../shared/pool-math.js"></script>
+  <script src="explorer-engine.js"></script>
+  <script>
+    'use strict';
+    const E = ExplorerEngine;
+    const $ = id => document.getElementById(id);
+    const REFRESH_MS = 15000;
+    const STALE_MS = 60000;                       // no request is handed over on prices older than this
+    const ACCOUNT_KEY = 'poolexplorer-account';   // the last account typed here, used when nobody is logged in
+
+    const S = {
+      pools: {}, assets: {}, supply: {},          // chain objects by id; supply by share asset id
+      at: 0, chainTime: null, opFee: null,
+      account: null, balances: null,              // { id, name }; asset id -> units, null until loaded
+      group: 'All', request: null, lossPct: 0, acceptedLoss: null
+    };
+
+    // ── Formatting ──────────────────────────────────────────────
+    const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const loc = (v, digits) => v.toLocaleString('en-US', { maximumFractionDigits: digits });
+    function fmt(v) {
+      if (v === null || !isFinite(v)) return '—';
+      if (v >= 1e9) return loc(v / 1e9, 2) + 'B';
+      if (v >= 1e6) return loc(v / 1e6, 2) + 'M';
+      if (v >= 1000) return loc(v, 0);
+      return v >= 1 ? loc(v, 3) : loc(Number(v.toPrecision(4)), 12);
+    }
+    const pct = v => (v === null ? '—' : `${loc(v, v < 10 ? 2 : 1)}%`);
+    const units = (n, a) => `${E.formatUnits(n, a.precision, { group: true })} ${a.symbol}`;
+    const short = (n, a) => `<span title="${esc(units(n, a))}">${fmt(E.toNum(n, a.precision))} ${esc(a.symbol)}</span>`;
+    const cell = (label, html) => `<td data-label="${label}"><span>${html}</span></td>`;
+    const poolCell = v => `<td><span><span class="name"><span class="dot ${v.token}"></span>${esc(v.a.symbol)} / ${esc(v.b.symbol)}</span><br><span class="sub">${v.id}</span></span></td>`;
+    const noRows = (cols, text) => `<tr><td colspan="${cols}" class="none">${esc(text)}</td></tr>`;
+    const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
+    const stale = () => Date.now() - S.at > STALE_MS;
+
+    // ── Chain reads ─────────────────────────────────────────────
+    // A node without pool statistics still gives the pools; the 24 h figures then show a dash
+    const fetchPools = ids => B95.rpc('get_liquidity_pools', [ids, false, true])
+      .catch(() => B95.rpc('get_objects', [ids]));
+
+    let inflight = null;
+    function refresh() {
+      if (!inflight) inflight = load().finally(() => { inflight = null; $('refresh').disabled = false; render(); });
+      return inflight;
+    }
+
+    async function load() {
+      $('refresh').disabled = true;
+      try {
+        const [rows, head] = await Promise.all([
+          fetchPools(E.POOLS.map(p => p.id)),
+          B95.rpc('get_dynamic_global_properties', [])
+        ]);
+        const pools = Object.fromEntries(rows.filter(Boolean).map(p => [p.id, p]));
+        const missing = [...new Set(Object.values(pools).flatMap(p => [p.asset_a, p.asset_b, p.share_asset]))]
+          .filter(id => !S.assets[id]);
+        if (missing.length) {
+          (await B95.rpc('get_objects', [missing])).forEach(a => { if (a) S.assets[a.id] = a; });
+        }
+        const shares = Object.values(pools).map(p => S.assets[p.share_asset]).filter(Boolean);
+        const dyn = await B95.rpc('get_objects', [shares.map(a => a.dynamic_asset_data_id)]);
+        S.supply = Object.fromEntries(shares.map((a, i) => [a.id, dyn[i] ? dyn[i].current_supply : 0]));
+        Object.assign(S, { pools, chainTime: head.time, at: Date.now() });
+        await loadBalances();
+        $('error').hidden = true;
+        if (S.opFee === null) S.opFee = PoolMath.opFee(await B95.rpc('get_global_properties', []), 63);
+      } catch (err) {
+        $('error').hidden = false;
+        $('error').textContent = `Couldn't load from the node: ${err.message}`;
+      }
+    }
+
+    async function loadBalances() {
+      const account = S.account;
+      if (!account || !S.at) return;
+      const ids = [E.BTS_ID, ...Object.values(E.TOKENS).map(t => t.assetId), ...Object.values(S.pools).map(p => p.share_asset)];
+      const rows = await B95.rpc('get_account_balances', [account.id, ids]);
+      if (S.account === account) S.balances = Object.fromEntries(rows.map(b => [b.asset_id, BigInt(b.amount)]));
+    }
+
+    // ── Account: the desktop login, or one typed here ───────────
+    let login = null;
+    let accountSeq = 0; // a newer edit makes a lookup still in flight stale
+    function setAccount(account) {
+      accountSeq++;
+      S.account = account;
+      S.balances = null;
+      if (account) $('account').value = account.name;
+      $('account-out').textContent = account ? account.id : '';
+      $('account-out').className = 'ok';
+      render();
+      if (account) loadBalances().then(render, () => {}); // a failed read is retried by the next refresh
+    }
+
+    async function typedAccount() {
+      const text = $('account').value.trim();
+      if (S.account && text === S.account.name) return;
+      if (!text) { // cleared: back to the desktop login, if any
+        try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) { /* storage off */ }
+        setAccount(login);
+        return;
+      }
+      setAccount(null);
+      const seq = accountSeq;
+      $('account-out').className = 'mute';
+      $('account-out').textContent = 'Checking';
+      try {
+        const { id, name } = await B95.resolveAccount(text);
+        if (seq !== accountSeq) return;
+        setAccount({ id, name });
+        try { localStorage.setItem(ACCOUNT_KEY, name); } catch (_) { /* storage off */ }
+      } catch (err) {
+        if (seq !== accountSeq) return;
+        $('account-out').className = 'err';
+        $('account-out').textContent = /not found/.test(err.message) ? 'Not found' : 'Lookup failed';
+      }
+    }
+
+    // ── Pools ───────────────────────────────────────────────────
+    const viewOf = def => E.poolView(def, S.pools, S.assets);
+    const total = (list, key) => (list.some(v => v[key] !== null) ? list.reduce((s, v) => s + (v[key] || 0), 0) : null);
+    const bts = v => (v === null ? '—' : `${fmt(v)} BTS`);
+
+    function renderPools() {
+      const defs = E.POOLS.filter(d => S.group === 'All' || d.token === S.group);
+      const views = defs.map(viewOf).filter(Boolean).sort((x, y) => (y.tvlBts || 0) - (x.tvlBts || 0));
+      const xrp = E.tokenPrice('XRP', S.pools);
+      const asXrp = v => (v === null || !xrp ? '' : `≈ ${fmt(v / xrp)} XRP`);
+
+      const priced = S.group === 'All' ? 'XRP' : S.group;
+      $('price-label').textContent = `1 ${E.TOKENS[priced].symbol}`;
+      $('price').textContent = bts(E.tokenPrice(priced, S.pools));
+      $('price-sub').textContent = `pool ${E.TOKENS[priced].pool}`;
+
+      const tvl = total(views, 'tvlBts'), volume = total(views, 'volumeBts'), fees = total(views, 'feesBts');
+      $('tvl').textContent = bts(tvl);
+      $('tvl-sub').textContent = asXrp(tvl);
+      $('volume').textContent = bts(volume);
+      $('volume-sub').textContent = volume === null && S.at ? 'not reported by this node' : asXrp(volume);
+      $('fees').textContent = bts(fees);
+      $('fees-sub').textContent = asXrp(fees);
+
+      $('pools').innerHTML = views.map(v => `<tr>${poolCell(v)}${v.empty
+        ? cell('Reserves', 'Empty') + cell('Price', '—')
+        : cell('Reserves', `${short(v.balanceA, v.a)}<br>${short(v.balanceB, v.b)}`) +
+          cell('Price', `1 ${v.token} = ${fmt(v.otherPerToken)}<br><span class="mute">${esc(v.other.symbol)}</span>`)}
+        ${cell('Swap fee', pct(v.feePct))}${cell('24h volume', bts(v.volumeBts))}${cell('Fee APR', pct(v.aprPct))}
+        <td data-label="TVL"><span>${bts(v.tvlBts)}<div class="share"><i style="width:${tvl ? (v.tvlBts || 0) / tvl * 100 : 0}%"></i></div></span></td></tr>`)
+        .join('') || noRows(7, S.at ? 'The node returned none of these pools.' : 'Loading pools…');
+    }
+
+    // ── My LP ───────────────────────────────────────────────────
+    function renderLp() {
+      const held = !S.balances ? [] : E.POOLS.map(def => {
+        const pool = S.pools[def.id], v = viewOf(def);
+        const shares = pool && S.balances[pool.share_asset];
+        const pos = v && shares ? E.position(pool, shares, S.supply[pool.share_asset]) : null;
+        if (!pos) return null;
+        const value = v.tvlBts === null || v.empty ? null : v.tvlBts * Number(pos.payA) / Number(v.balanceA);
+        return { v, shares, share: S.assets[pool.share_asset], pos, value };
+      }).filter(Boolean);
+
+      const sum = total(held, 'value'), xrp = E.tokenPrice('XRP', S.pools);
+      $('lp-total').textContent = bts(sum);
+      $('lp-sub').textContent = sum !== null && xrp ? `≈ ${fmt(sum / xrp)} XRP` : '';
+      $('positions').innerHTML = held.map(h => `<tr>${poolCell(h.v)}
+        ${cell('Shares', short(h.shares, h.share))}${cell('Share of pool', pct(h.pos.sharePct))}
+        ${cell('Redeems for', `${short(h.pos.payA, h.v.a)}<br>${short(h.pos.payB, h.v.b)}`)}${cell('Value', bts(h.value))}</tr>`)
+        .join('') || noRows(5, !S.account ? 'Log in on the desktop or enter an account above.'
+          : !S.balances ? 'Loading balances…' : `${S.account.name} holds no liquid shares in these pools.`);
+    }
+
+    // ── Swap ────────────────────────────────────────────────────
+    function slippageBps() {
+      const p = E.parseAmount($('slippage').value, 2); // percent with 2 decimals = basis points
+      return p.units && p.units <= 5000n ? Number(p.units) : null;
+    }
+
+    function renderSwap() {
+      const from = $('from').value, to = $('to').value;
+      const asset = S.assets[E.TOKENS[from].assetId];
+      const balance = S.balances && asset ? S.balances[asset.id] || 0n : null;
+      const errors = [], warnings = [];
+      let quote = null;
+      S.request = null;
+
+      $('available').textContent = balance === null ? '' : `Available ${E.formatUnits(balance, asset.precision, { group: true })}`;
+      $('max').disabled = !balance;
+
+      const typed = $('amount').value.trim();
+      if (typed && asset) {
+        const amount = E.parseAmount(typed, asset.precision), slip = slippageBps();
+        if (amount.error) errors.push(amount.error);
+        else if (slip === null) errors.push('Slippage must be between 0.01 and 50%');
+        else {
+          const q = E.quoteSwap({ from, to, units: amount.units, slippageBps: slip, pools: S.pools, assets: S.assets });
+          if (q.error) errors.push(q.error); else quote = q;
+          if (balance !== null && amount.units > balance) errors.push(`${S.account.name} holds only ${units(balance, asset)}`);
+        }
+      }
+
+      if (quote) {
+        const buy = quote.legs[1].buy, sold = quote.legs[0].buy, fees = S.opFee === null ? null : S.opFee * 2n;
+        $('q-out').textContent = units(quote.expected, buy);
+        $('q-min').textContent = units(quote.min, buy);
+        $('q-left').textContent = `about ${units(quote.leftover, sold)}`;
+        $('q-loss').textContent = pct(quote.lossPct);
+        $('q-loss').className = quote.lossPct >= E.LOSS_CONFIRM_PCT ? 'err' : quote.lossPct >= E.LOSS_WARN_PCT ? 'warn' : '';
+        $('q-fee').textContent = fees === null ? 'set by BeetVault' : `about ${units(fees, sold)}`;
+        $('legs').innerHTML = quote.legs.map(l => `<tr>
+          <td><span class="mono">${l.poolId}</span></td>${cell('Sells', short(l.amountIn, l.sell))}${cell('Gets about', short(l.expected, l.buy))}
+          ${cell('At least', short(l.min, l.buy))}${cell('Fee', pct(l.feePct))}${cell('Impact', pct(l.impactPct))}</tr>`).join('');
+
+        if (!S.account) errors.push('Log in on the desktop or enter the account that will sign.');
+        else if (fees !== null && S.balances && (S.balances[E.BTS_ID] || 0n) < fees) warnings.push(`${S.account.name} may not have enough BTS for the network fees.`);
+        if (stale()) errors.push('Prices are over a minute old. Refresh before swapping.');
+      }
+
+      // A route this far below the pool price needs a tick, and a new one if it gets worse
+      const costly = Boolean(quote) && quote.lossPct >= E.LOSS_CONFIRM_PCT;
+      S.lossPct = quote ? quote.lossPct : 0;
+      if (!costly || S.lossPct > S.acceptedLoss + 1) S.acceptedLoss = null;
+      $('confirm').hidden = !costly;
+      $('accept').checked = S.acceptedLoss !== null;
+      if (costly) $('accept-text').textContent = `Swap anyway and lose about ${pct(quote.lossPct)} of the value`;
+
+      if (quote && !errors.length && (!costly || S.acceptedLoss !== null)) {
+        S.request = BeetVault.buildRequest(E.swapOps(quote, S.account.id), {
+          appName: 'Pool Explorer', expiration: BeetVault.expirationFrom(S.chainTime)
+        });
+      }
+      $('swap-quote').hidden = !quote;
+      $('swap-empty').hidden = Boolean(quote || errors.length);
+      $('msgs').innerHTML = errors.map(m => `<li class="err">${esc(m)}</li>`).concat(warnings.map(m => `<li class="warn">${esc(m)}</li>`)).join('');
+      ['sign', 'save', 'copy', 'copy-link'].forEach(id => { $(id).disabled = !S.request; });
+      renderPreview();
+    }
+
+    function renderPreview() {
+      if ($('preview').open) $('json').textContent = S.request ? BeetVault.requestJson(S.request) : '—';
+    }
+
+    function render() {
+      $('updated').textContent = S.at ? `Updated ${new Date(S.at).toLocaleTimeString()}` : '';
+      renderPools();
+      renderLp();
+      renderSwap();
+    }
+
+    // Hands the request to `send`, then reloads once the signer's balances change: the reserves it
+    // was priced on are about to move
+    async function handOver(send) {
+      if (stale()) await refresh(); // e.g. the window was minimized; the refresh redraws the quote
+      const request = S.request, id = S.account && S.account.id;
+      if (!request || !(await send(request))) return;
+      BeetVault.watchAfterSend({
+        read: () => B95.rpc('get_account_balances', [id, []]).then(BeetVault.balancesKey),
+        onSettled: refresh
+      });
+    }
+
+    // ── Events ──────────────────────────────────────────────────
+    const press = (buttons, on) => buttons.forEach(b => b.setAttribute('aria-pressed', String(b === on)));
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+    tabs.forEach(b => b.addEventListener('click', () => {
+      press(tabs, b);
+      tabs.forEach(t => { $(`tab-${t.dataset.tab}`).hidden = t !== b; });
+    }));
+
+    const tokenNames = Object.keys(E.TOKENS);
+    const chips = ['All', ...tokenNames].map(name => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.addEventListener('click', () => { S.group = name; press(chips, b); renderPools(); });
+      $('chips').appendChild(b);
+      return b;
+    });
+    press(chips, chips[0]);
+
+    for (const id of ['from', 'to']) {
+      tokenNames.forEach(name => $(id).add(new Option(E.TOKENS[name].symbol, name)));
+    }
+    $('to').value = 'XLM';
+
+    const edited = () => { S.acceptedLoss = null; renderSwap(); };
+    let pair = { from: $('from').value, to: $('to').value };
+    function pairChanged() {
+      const next = { from: $('from').value, to: $('to').value };
+      if (next.from === next.to) { // picking the other side's asset swaps the two
+        $('from').value = pair.to;
+        $('to').value = pair.from;
+      }
+      pair = { from: $('from').value, to: $('to').value };
+      $('amount').value = ''; // the amount was in the old asset
+      edited();
+    }
+    $('from').addEventListener('change', pairChanged);
+    $('to').addEventListener('change', pairChanged);
+    $('flip').addEventListener('click', () => { $('from').value = pair.to; $('to').value = pair.from; pairChanged(); });
+    $('amount').addEventListener('input', edited);
+    $('slippage').addEventListener('input', edited);
+    $('max').addEventListener('click', () => {
+      const asset = S.assets[E.TOKENS[$('from').value].assetId];
+      $('amount').value = E.formatUnits(S.balances[asset.id], asset.precision);
+      edited();
+    });
+    $('accept').addEventListener('change', () => { S.acceptedLoss = $('accept').checked ? S.lossPct : null; renderSwap(); });
+    $('preview').addEventListener('toggle', renderPreview);
+
+    $('sign').addEventListener('click', () => handOver(r => BeetVault.launchDeeplink(r)));
+    $('save').addEventListener('click', () => handOver(r =>
+      BeetVault.downloadRequest(r, `pool_swap_${pair.from}_to_${pair.to}_${Date.now()}.json`, { signer: S.account.name })));
+    $('copy').addEventListener('click', () => handOver(r => BeetVault.copyText(BeetVault.requestJson(r))));
+    $('copy-link').addEventListener('click', () => handOver(r => BeetVault.copyText(BeetVault.getDeeplink(r), 'Deeplink')));
+
+    const lookUpSoon = debounce(typedAccount, 400);
+    $('account').addEventListener('input', () => { accountSeq++; lookUpSoon(); });
+    $('refresh').addEventListener('click', refresh);
+    $('router-row').hidden = !B95.embedded;
+    $('router').addEventListener('click', () => B95.openApp('pooltool'));
+
+    // ── Start ───────────────────────────────────────────────────
+    render();
+    try { $('account').value = localStorage.getItem(ACCOUNT_KEY) || ''; } catch (_) { /* storage off */ }
+
+    let started = false;
+    B95.onContext(({ account, node }) => {
+      const status = (node && node.status) || 'offline';
+      $('node').className = 'pill' + (status === 'online' ? ' ok' : status === 'offline' ? ' off' : '');
+      $('node').textContent = status === 'online' ? 'Online' : status === 'offline' ? 'Offline' : 'Connecting';
+
+      // Context also arrives for node updates: only a changed login replaces the account
+      if ((account && account.id) !== (login && login.id)) {
+        login = account && { id: account.id, name: account.name };
+        if (!login) $('account').value = '';
+        setAccount(login);
+      }
+      if (!started && (status === 'online' || status === 'standalone')) {
+        started = true;
+        refresh();
+        if (!S.account) typedAccount(); // the one remembered from last time
+      }
+    });
+    setInterval(() => { if (started && B95.visible()) refresh(); }, REFRESH_MS);
+  </script>
+</body>
+</html>
