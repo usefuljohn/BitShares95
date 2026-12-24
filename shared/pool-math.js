@@ -27,6 +27,9 @@
     const USD_ASSETS = ["XBTSX.USDT", "XBTSX.USDC", "HONEST.USD", "GDEX.USDT", "DEFI.USDT"];
     const BTC_ASSETS = ["XBTSX.BTC", "BTWTY.BTC", "GDEX.BTC"];
 
+    // Where every app's USD per BTS comes from: HONEST.USD's bitasset object, which holds its price feed
+    const USD_FEED = { id: "2.4.294", asset: "1.3.5649", precision: 4 };
+
     // ---------- integer utilities ----------
     function big(v) {
         if (typeof v === "bigint") return v;
@@ -485,6 +488,21 @@
         return big(entry[1].fee) * big(fees.scale == null ? PERCENT_100 : fees.scale) / PERCENT_100;
     }
 
+    // ---------- BTS price ----------
+    /**
+     * USD per BTS from the median feed of USD_FEED.
+     * @param {Object} bitasset - The chain object USD_FEED.id
+     * @returns {number} 0 when no valid feed is published; show no USD value then
+     */
+    function btsUsdFromFeed(bitasset) {
+        const feed = bitasset && bitasset.median_feed && bitasset.median_feed.settlement_price;
+        if (!feed || !feed.base || !feed.quote) return 0;
+        if (feed.base.asset_id !== USD_FEED.asset || feed.quote.asset_id !== "1.3.0") return 0;
+        const usd = Number(feed.base.amount) / Math.pow(10, USD_FEED.precision);
+        const bts = Number(feed.quote.amount) / 1e5;
+        return usd > 0 && bts > 0 ? usd / bts : 0;
+    }
+
     // ---------- LP share valuation ----------
     /**
      * Values an LP share in USD using on-chain pool depth and reference prices.
@@ -628,6 +646,17 @@
     }
 
     /**
+     * The snapshots a pool's yield can be measured from. A pool that was emptied and started again
+     * (`restarted_at`) prices its shares anew, so its older snapshots don't compare with today.
+     *
+     * @param {Object} poolEntry - One pool of pps_snapshots.json: { snapshots, restarted_at? }
+     */
+    function ppsSnapshots(poolEntry) {
+        const from = Date.parse((poolEntry && poolEntry.restarted_at) || "") || 0;
+        return ((poolEntry && poolEntry.snapshots) || []).filter(s => s && Date.parse(s.timestamp) >= from);
+    }
+
+    /**
      * Calculates period return, annualized simple yield (APR) and compounded yield (APY)
      * from a baseline PPS observation to a current PPS observation over an elapsed time window.
      *
@@ -685,6 +714,7 @@
         DEFAULT_SLIPPAGE_PERMILLE,
         USD_ASSETS,
         BTC_ASSETS,
+        USD_FEED,
         big,
         ceilDiv,
         bigMin,
@@ -704,9 +734,11 @@
         inputForOutput,
         splitSwap,
         opFee,
+        btsUsdFromFeed,
         valueLpShareUsd,
         dayOneLpFairValue,
         calculatePoolPps,
+        ppsSnapshots,
         calculatePpsYield
     };
 });

@@ -372,7 +372,7 @@
         <button type="button" class="pill account-pill" id="btn-account"><span class="label" id="account-label">Log in</span></button>
       </div>
       <h1 class="large-title">BitShares95</h1>
-      <p class="home-sub"><span id="home-sub">Workstation</span><span id="home-exec" class="exec-pill hidden">EXEC</span></p>
+      <p class="home-sub"><span id="home-sub">BitShares tools</span><span id="home-exec" class="exec-pill hidden">EXEC</span></p>
 
       <section id="open-section" class="hidden" aria-label="Open apps">
         <h2 class="section-head">Open</h2>
@@ -887,7 +887,7 @@
     // =========================================================================
     function renderAccount() {
       const exec = isExecutive();
-      $('home-sub').textContent = exec ? 'Executive Workstation' : 'Workstation';
+      $('home-sub').textContent = exec ? 'Executive tools' : 'BitShares tools';
       $('home-exec').classList.toggle('hidden', !exec);
       $('account-label').textContent = currentAccount ? currentAccount.name : (isSessionUnlocked() ? 'Guest' : 'Log in');
       if ($('sheet-status').classList.contains('shown')) renderStatusSheet();

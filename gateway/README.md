@@ -32,5 +32,7 @@ The numeric tag is simply the BitShares account object ID (`1.2.X`) with the `"1
    - Dedicated windowed and standalone app (`pps.html` / `id: 'iobpps'`) tracking **BTS / IOB.XRP** (`1.19.133`, `1.3.6032`) and **BTS / IOB.XLM** (`1.19.399`, `1.3.6445`).
    - Computes **Invariant PPS ($PPS_k = \sqrt{R_A \cdot R_B} / S$)** to measure pure accumulated 0.50% swap-fee yields without impermanent loss distortion, plus native token and BTS per-share values.
    - Compounded APY and APR calculated against static JSON baseline snapshots (`pps_snapshots.json` and zero-CORS `pps-snapshots.js`), with in-browser checkpointing and an automated updater (`update_pps_snapshots.py`).
+   - USD values use the HONEST.USD median feed (`2.4.294`, `PoolMath.btsUsdFromFeed`), not an XBTSX pool.
+   - A pool that was emptied and refilled carries `restarted_at`: its yield is measured only from snapshots taken since. `1.19.399` was refilled on 2026-12-18.
 6. **Direct Pool Link**: Offers one-click buttons to launch `ioBanker LP PPS` (`iobpps`) and `PoolTool` (`pooltool`) to view pools or swap newly deposited assets.
 7. **Standalone Fallback**: Supports manual account name or `1.2.x` ID resolution when opened outside the desktop window manager.

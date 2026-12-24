@@ -663,6 +663,7 @@
   </div>
 
   <script src="../shared/b95-bridge.js"></script>
+  <script src="../shared/pool-math.js"></script>
   <script>
     /**
      * BitShares CreditFlow Engine with TVL & Collateral Analytics.
@@ -687,8 +688,8 @@
     // settlement and both are several times off the dollar.
     const BTS_ID = '1.3.0';
     const TWENTIX_ID = '1.3.3291';
-    const USD_FEED_ASSET_ID = '1.3.5649';  // HONEST.USD
-    const USD_FEED_ID = '2.4.294';         // its bitasset data, which holds the feed
+    const USD_FEED_ASSET_ID = PoolMath.USD_FEED.asset;  // HONEST.USD
+    const USD_FEED_ID = PoolMath.USD_FEED.id;           // its bitasset data, which holds the feed
 
     // BTS pools of IOB.XRP, BTWTY.BTC and TWENTIX. Pools behind LP-token collateral are found at run time.
     const REFERENCE_POOL_IDS = ['1.19.133', '1.19.539', '1.19.0'];
@@ -749,7 +750,7 @@
     B95.onContext(({ node }) => {
       if (!B95.embedded) return;
       if (node?.status === 'online') {
-        connectedHost = node.url ? new URL(node.url).host : 'BitShares Workstation';
+        connectedHost = node.url ? new URL(node.url).host : 'BitShares95';
         updateStatus('connected', `Connected via B95 (${connectedHost})`);
         nodeWaiters.slice().forEach(done => done());
       } else if (node?.status === 'offline') {
@@ -761,7 +762,7 @@
 
     async function connectToNode() {
       if (isConnected()) return;
-      updateStatus('connecting', 'Waiting for BitShares Workstation node...');
+      updateStatus('connecting', 'Waiting for the BitShares95 node...');
       await new Promise((resolve) => {
         const timeout = setTimeout(done, BRIDGE_WAIT_MS);
         function done() {
@@ -773,8 +774,8 @@
         nodeWaiters.push(done);
       });
       if (!isConnected()) {
-        updateStatus('error', 'BitShares Workstation node not ready');
-        throw new Error('BitShares Workstation desktop node is not connected');
+        updateStatus('error', 'BitShares95 node not ready');
+        throw new Error('BitShares95 desktop node is not connected');
       }
     }
 
@@ -918,12 +919,8 @@
     }
 
     // USD per BTS from the median feed; 0 when no valid feed is published
-    function getBtsUsdPrice(poolMap, assetCache) {
-      const feed = poolMap[USD_FEED_ID]?.median_feed?.settlement_price;
-      if (feed?.base?.asset_id !== USD_FEED_ASSET_ID || feed.quote?.asset_id !== BTS_ID) return 0;
-      const usd = parseFloat(feed.base.amount) / Math.pow(10, assetCache[USD_FEED_ASSET_ID]?.precision ?? 4);
-      const bts = parseFloat(feed.quote.amount) / Math.pow(10, assetCache[BTS_ID]?.precision ?? 5);
-      return usd > 0 && bts > 0 ? usd / bts : 0;
+    function getBtsUsdPrice(poolMap) {
+      return PoolMath.btsUsdFromFeed(poolMap[USD_FEED_ID]);
     }
 
     /**
@@ -934,7 +931,7 @@
       visited.add(assetId);
 
       // 1. BTS, through the USD feed
-      if (assetId === BTS_ID) return getBtsUsdPrice(poolMap, assetCache);
+      if (assetId === BTS_ID) return getBtsUsdPrice(poolMap);
 
       const meta = assetCache[assetId];
 
@@ -1000,7 +997,7 @@
       let unitPrice = 0;
       let source = '';
 
-      const btsUsd = getBtsUsdPrice(poolMap, assetCache);
+      const btsUsd = getBtsUsdPrice(poolMap);
       if (cfg.pricing === 'feed') {
         unitPrice = btsUsd;
         source = 'HONEST.USD feed';
@@ -1460,7 +1457,7 @@
         ? ` <span style="color: var(--warning);">(${t.excludedDeals} excluded: unpriced)</span>`
         : '';
       document.getElementById('tvl-active-deals-count').innerHTML = `
-        <span style="color: var(--accent); font-weight: 600;">${ratioDesc}</span> &bull; Across ${t.deals} active deal${t.deals !== 1 ? 's' : ''}${excluded}
+        <span style="color: var(${t.cr !== null && t.cr < CR_FLOOR_PCT ? '--warning' : '--accent'}); font-weight: 600;">${ratioDesc}</span> &bull; Across ${t.deals} active deal${t.deals !== 1 ? 's' : ''}${excluded}
       `;
     }
 

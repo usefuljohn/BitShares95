@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-10-24T11:36:56Z",
-  "reference_pool": "1.19.48",
+  "updated_at": "2026-12-24T02:43:18Z",
   "pools": {
     "1.19.133": {
       "pool_id": "1.19.133",
@@ -40,7 +39,7 @@
         },
         {
           "id": "2026-10-17",
-          "label": "7 Days Ago",
+          "label": "Snapshot 2026-10-17",
           "timestamp": "2026-10-17T00:00:00Z",
           "block_num": 114940000,
           "bal_a": 3345210.88,
@@ -69,6 +68,22 @@
           "b_per_share": 0.00561,
           "spot_price_iob_in_bts": 1165.8636,
           "lp_usd": 0.014821
+        },
+        {
+          "id": "2026-12-24",
+          "label": "Snapshot 2026-12-24",
+          "timestamp": "2026-12-24T02:43:18Z",
+          "block_num": 117239175,
+          "bal_a": 1781157.33305,
+          "bal_b": 212.7302,
+          "share_supply": 98702.7869,
+          "pps_k": 0.1972133,
+          "pps_bts": 36.09133,
+          "pps_iob": 0.0043105,
+          "a_per_share": 18.04566,
+          "b_per_share": 0.00216,
+          "spot_price_iob_in_bts": 8372.8466,
+          "lp_usd": 0.003339
         }
       ]
     },
@@ -109,7 +124,7 @@
         },
         {
           "id": "2026-10-17",
-          "label": "7 Days Ago",
+          "label": "Snapshot 2026-10-17",
           "timestamp": "2026-10-17T00:00:00Z",
           "block_num": 114940000,
           "bal_a": 1138400.1,
@@ -138,10 +153,43 @@
           "b_per_share": 0.0302,
           "spot_price_iob_in_bts": 155.8328,
           "lp_usd": 0.010672
+        },
+        {
+          "id": "2026-12-18",
+          "label": "Pool refilled",
+          "timestamp": "2026-12-18T00:51:15Z",
+          "block_num": 117064573,
+          "bal_a": 22575.50577,
+          "bal_b": 6.827,
+          "share_supply": 11313.46824,
+          "pps_k": 0.0347007,
+          "pps_bts": 3.99091,
+          "pps_iob": 0.0012069,
+          "a_per_share": 1.99545,
+          "b_per_share": 0.0006,
+          "spot_price_iob_in_bts": 3306.7974
+        },
+        {
+          "id": "2026-12-24",
+          "label": "Snapshot 2026-12-24",
+          "timestamp": "2026-12-24T02:43:18Z",
+          "block_num": 117239175,
+          "bal_a": 13688.94959,
+          "bal_b": 11.3058,
+          "share_supply": 11313.46824,
+          "pps_k": 0.0347728,
+          "pps_bts": 2.41994,
+          "pps_iob": 0.0019986,
+          "a_per_share": 1.20997,
+          "b_per_share": 0.001,
+          "spot_price_iob_in_bts": 1210.79,
+          "lp_usd": 0.000224
         }
-      ]
+      ],
+      "restarted_at": "2026-12-18T00:51:15Z"
     }
   },
-  "head_block": 115503250,
-  "reference_bts_usd": 0.001134
+  "head_block": 117239175,
+  "reference_bts_usd": 9.2515e-05,
+  "reference_feed": "2.4.294"
 }

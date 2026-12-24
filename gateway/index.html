@@ -855,8 +855,7 @@
               });
               if (ppskEl) ppskEl.textContent = pps.ppsK.toFixed(4);
 
-              const poolSnaps = snapshots[cfg.id]?.snapshots || [];
-              const baseSnap = poolSnaps[0];
+              const baseSnap = PoolMath.ppsSnapshots(snapshots[cfg.id])[0];
               if (baseSnap && baseSnap.timestamp && apyEl) {
                 const elapsedMs = Math.max(1, Date.now() - new Date(baseSnap.timestamp).getTime());
                 const y = PoolMath.calculatePpsYield(pps.ppsK, baseSnap.pps_k, elapsedMs);

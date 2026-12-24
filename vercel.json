@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/lp-router(.*)",
+      "destination": "/pool-tool/",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

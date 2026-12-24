@@ -54,8 +54,8 @@
   // settlement and both are several times off the dollar.
   const BTS_ID = '1.3.0';
   const TWENTIX_ID = '1.3.3291';
-  const USD_FEED_ASSET_ID = '1.3.5649';  // HONEST.USD
-  const USD_FEED_ID = '2.4.294';         // its bitasset data, which holds the feed
+  const USD_FEED_ASSET_ID = PoolMath.USD_FEED.asset;  // HONEST.USD
+  const USD_FEED_ID = PoolMath.USD_FEED.id;           // its bitasset data, which holds the feed
 
   // BTS pools of IOB.XRP, BTWTY.BTC and TWENTIX. Pools behind LP-token collateral are found at run time.
   const REFERENCE_POOL_IDS = ['1.19.133', '1.19.539', '1.19.0'];
@@ -98,7 +98,7 @@
   async function connectToNode() {
     if (isBridgeMode()) {
       if (isConnected()) return;
-      updateStatus('connecting', 'Waiting for BitShares Workstation node...');
+      updateStatus('connecting', 'Waiting for the BitShares95 node...');
       // The desktop tries each of its nodes in turn (8 s apiece), so allow for that
       await new Promise((resolve) => {
         const timeout = setTimeout(done, BRIDGE_WAIT_MS);
@@ -111,8 +111,8 @@
         bridgeWaiters.push(done);
       });
       if (!isConnected()) {
-        updateStatus('error', 'BitShares Workstation node not ready');
-        throw new Error('BitShares Workstation desktop node is not connected');
+        updateStatus('error', 'BitShares95 node not ready');
+        throw new Error('BitShares95 desktop node is not connected');
       }
       return;
     }
@@ -203,7 +203,7 @@
     window.B95.onContext((ctx) => {
       const status = ctx.node?.status;
       if (status === 'online') {
-        const host = ctx.node.url ? new URL(ctx.node.url).host : 'BitShares Workstation';
+        const host = ctx.node.url ? new URL(ctx.node.url).host : 'BitShares95';
         connectedHost = host;
         updateStatus('connected', `Connected via B95 (${host})`);
         bridgeWaiters.slice().forEach(done => done());
@@ -344,12 +344,8 @@
   }
 
   // USD per BTS from the median feed; 0 when no valid feed is published
-  function getBtsUsdPrice(poolMap, assetCache) {
-    const feed = poolMap[USD_FEED_ID]?.median_feed?.settlement_price;
-    if (feed?.base?.asset_id !== USD_FEED_ASSET_ID || feed.quote?.asset_id !== BTS_ID) return 0;
-    const usd = parseFloat(feed.base.amount) / Math.pow(10, assetCache[USD_FEED_ASSET_ID]?.precision ?? 4);
-    const bts = parseFloat(feed.quote.amount) / Math.pow(10, assetCache[BTS_ID]?.precision ?? 5);
-    return usd > 0 && bts > 0 ? usd / bts : 0;
+  function getBtsUsdPrice(poolMap) {
+    return PoolMath.btsUsdFromFeed(poolMap[USD_FEED_ID]);
   }
 
   /**
@@ -360,7 +356,7 @@
     visited.add(assetId);
 
     // 1. BTS, through the USD feed
-    if (assetId === BTS_ID) return getBtsUsdPrice(poolMap, assetCache);
+    if (assetId === BTS_ID) return getBtsUsdPrice(poolMap);
 
     const meta = assetCache[assetId];
 
@@ -426,7 +422,7 @@
     let unitPrice = 0;
     let source = '';
 
-    const btsUsd = getBtsUsdPrice(poolMap, assetCache);
+    const btsUsd = getBtsUsdPrice(poolMap);
     if (cfg.pricing === 'feed') {
       unitPrice = btsUsd;
       source = 'HONEST.USD feed';

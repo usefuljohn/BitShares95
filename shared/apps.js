@@ -165,7 +165,7 @@ const APPS = [
     icon: ICONS.microdex, src: 'microdex-retro/index.html', size: [880, 580], menu: 'pools',
     status: ['microdex-retro/index.html', 'Retro DEX Terminal'], public: true },
   { id: 'pools', title: 'Pools Tracker', windowTitle: 'BitShares Pools TVL & Beet Tracker', emoji: '🌊',
-    icon: ICONS.pools, src: 'beet-pools-tracker/index.html', size: [880, 580], menu: 'pools',
+    icon: ICONS.pools, src: 'beet-pools-tracker/index.html', size: [950, 580], menu: 'pools',
     status: ['beet-pools-tracker/index.html', 'Liquidity Pool TVL & Swaps'], public: true },
   { id: 'poolexplorer', title: 'Pool Explorer', windowTitle: 'Pool Explorer - XRP, XLM & BTC Pools, LP Positions & Swaps', emoji: '🔎',
     icon: ICONS.poolexplorer, src: 'pool-explorer/index.html', size: [980, 680], menu: 'pools',

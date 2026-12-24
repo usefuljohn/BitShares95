@@ -617,8 +617,7 @@
             assetB: { id: '1.3.6444', symbol: 'IOB.XLM', precision: 4 },
             prefix: 'xlm'
           }
-        },
-        refPoolId: '1.19.48'
+        }
       };
 
       let snapshotData = window.IOB_PPS_SNAPSHOTS || { pools: {} };
@@ -697,13 +696,19 @@
         activeSnapshotId = selectSnapshot.value;
       }
 
+      // BTS and most shares are worth far less than a cent: three significant digits below $1
+      function formatUsd(v) {
+        if (!(v > 0)) return '$—';
+        return `$${v >= 1 ? v.toFixed(2) : v.toPrecision(3)}`;
+      }
+
       // Query chain for live pool & share state
       async function queryLivePools() {
         btnRefresh.disabled = true;
         btnRefresh.textContent = '...';
 
         try {
-          const reqIds = ['1.19.133', '1.19.399', CONFIG.refPoolId, '2.3.6032', '2.3.6445'];
+          const reqIds = ['1.19.133', '1.19.399', PoolMath.USD_FEED.id, '2.3.6032', '2.3.6445'];
           const [dgp, objects] = await Promise.all([
             B95.rpc('get_dynamic_global_properties', []),
             B95.rpc('get_objects', [reqIds])
@@ -718,16 +723,8 @@
             objects.forEach(o => { if (o) objMap[o.id] = o; });
           }
 
-          // Reference pool BTS/USDT
-          const refPool = objMap[CONFIG.refPoolId];
-          if (refPool) {
-            const btsBal = Number(refPool.balance_a) / 1e5;
-            const usdtBal = Number(refPool.balance_b) / 1e6;
-            if (btsBal > 0) {
-              btsUsdPrice = usdtBal / btsBal;
-              btsPriceBadge.textContent = `$${btsUsdPrice.toFixed(4)}`;
-            }
-          }
+          btsUsdPrice = PoolMath.btsUsdFromFeed(objMap[PoolMath.USD_FEED.id]);
+          btsPriceBadge.textContent = formatUsd(btsUsdPrice);
 
           // Process each target pool
           Object.values(CONFIG.pools).forEach(cfg => {
@@ -769,14 +766,15 @@
           const p = cfg.prefix;
 
           // Find baseline snapshot
-          const snapshots = snapshotData.pools?.[cfg.id]?.snapshots || [];
-          const baseSnap = snapshots.find(s => s.id === activeSnapshotId) || snapshots[0];
+          const snapshots = PoolMath.ppsSnapshots(snapshotData.pools?.[cfg.id]);
+          const picked = snapshots.find(s => s.id === activeSnapshotId);
+          const baseSnap = picked || snapshots[0];
 
           let yieldK = { aprPct: 0, apyPct: 0, growthPct: 0, elapsedDays: 0 };
           if (baseSnap && baseSnap.timestamp) {
             const elapsedMs = Math.max(1, new Date(live.timestamp).getTime() - new Date(baseSnap.timestamp).getTime());
             yieldK = PoolMath.calculatePpsYield(pps.ppsK, baseSnap.pps_k, elapsedMs);
-            timeframeBadge.textContent = `Elapsed: ${yieldK.elapsedDays.toFixed(1)} days`;
+            if (picked) timeframeBadge.textContent = `Elapsed: ${yieldK.elapsedDays.toFixed(1)} days`;
           }
 
           // Populate DOM
@@ -795,11 +793,11 @@
           if (apyEl) apyEl.textContent = `${yieldK.apyPct.toFixed(2)}%`;
           if (aprEl) aprEl.textContent = `APR: ${yieldK.aprPct.toFixed(2)}%`;
           if (ppskEl) ppskEl.textContent = pps.ppsK.toFixed(6);
-          if (deltaEl) deltaEl.textContent = `Δ vs baseline: ${yieldK.growthPct >= 0 ? '+' : ''}${yieldK.growthPct.toFixed(2)}%`;
+          if (deltaEl) deltaEl.textContent = `Δ ${picked || !baseSnap ? 'vs baseline' : `since pool restart ${baseSnap.id}`}: ${yieldK.growthPct >= 0 ? '+' : ''}${yieldK.growthPct.toFixed(2)}%`;
           if (ppsIobEl) ppsIobEl.textContent = `${pps.ppsB.toFixed(6)} ${cfg.assetB.symbol.replace('IOB.', '')}`;
           if (ppsBtsEl) ppsBtsEl.textContent = `${pps.ppsA.toFixed(4)} BTS`;
           if (claimEl) claimEl.textContent = `${pps.aPerShare.toFixed(4)} BTS + ${pps.bPerShare.toFixed(5)} ${cfg.assetB.symbol.replace('IOB.', '')}`;
-          if (usdEl) usdEl.textContent = `$${pps.lpUsdValue.toFixed(4)} / share`;
+          if (usdEl) usdEl.textContent = `${formatUsd(pps.lpUsdValue)} / share`;
           if (reservesEl) reservesEl.textContent = `${pps.balA.toLocaleString(undefined, {maximumFractionDigits: 1})} BTS / ${pps.balB.toLocaleString(undefined, {maximumFractionDigits: 2})} ${cfg.assetB.symbol.replace('IOB.', '')}`;
           if (supplyEl) supplyEl.textContent = `${pps.shareSupply.toLocaleString(undefined, {maximumFractionDigits: 2})} Shares`;
           if (spotEl) spotEl.textContent = `1 ${cfg.assetB.symbol.replace('IOB.', '')} ≈ ${pps.spotPriceBInA.toFixed(2)} BTS`;
@@ -843,7 +841,7 @@
         ];
 
         poolsToDraw.forEach((pCfg, pIdx) => {
-          const snapshots = snapshotData.pools?.[pCfg.id]?.snapshots || [];
+          const snapshots = PoolMath.ppsSnapshots(snapshotData.pools?.[pCfg.id]);
           const pts = snapshots.map(s => ({ t: new Date(s.timestamp).getTime(), val: s.pps_k }));
 
           const live = liveChainData[pCfg.id];

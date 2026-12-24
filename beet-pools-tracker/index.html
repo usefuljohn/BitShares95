@@ -344,14 +344,13 @@
   <script src="../shared/beetvault.js"></script>
   <script src="../shared/pool-math.js"></script>
   <script>
+    // No XBTSX pools: those assets were over-issued in the December 2026 XBTS exploit
     const POOL_IDS = [
-      "1.19.273", "1.19.501", "1.19.508", "1.19.133", "1.19.58", "1.19.59", "1.19.527", "1.19.48",
-      "1.19.277", "1.19.0", "1.19.465", "1.19.495", "1.19.513", "1.19.248", "1.19.112", "1.19.391",
-      "1.19.42", "1.19.165", "1.19.115", "1.19.173", "1.19.116", "1.19.201", "1.19.121", "1.19.57",
-      "1.19.60", "1.19.2", "1.19.181", "1.19.28", "1.19.176", "1.19.399", "1.19.140", "1.19.61",
-      "1.19.397", "1.19.43", "1.19.305", "1.19.129", "1.19.186", "1.19.184", "1.19.66", "1.19.41",
-      "1.19.276", "1.19.222", "1.19.468", "1.19.170", "1.19.464", "1.19.530", "1.19.507", "1.19.532",
-      "1.19.462", "1.19.231", "1.19.401", "1.19.539"
+      "1.19.273", "1.19.133", "1.19.59", "1.19.527", "1.19.277", "1.19.0", "1.19.513", "1.19.112",
+      "1.19.391", "1.19.42", "1.19.173", "1.19.201", "1.19.57", "1.19.60", "1.19.2", "1.19.28",
+      "1.19.176", "1.19.399", "1.19.140", "1.19.61", "1.19.43", "1.19.305", "1.19.129", "1.19.186",
+      "1.19.184", "1.19.66", "1.19.41", "1.19.276", "1.19.468", "1.19.464", "1.19.231", "1.19.401",
+      "1.19.539"
     ];
 
     // Whitelist of assets for personal balances display
@@ -365,14 +364,13 @@
     let assetMap = {};
     let activeSwapPool = null;
 
+    // Full names keep the issuer visible: BTWTY.BTC and GDEX.BTC are different tokens
     function simplifySymbol(symbol) {
       if (!symbol) return 'Unknown';
       if (symbol === "BTWTY.EOS") return "VAULTA";
       if (symbol === "bitCNY") return "CNY";
-      if (symbol === "XBTSX.STH") return "STH";
       if (symbol === "GOLDBACK") return "GOLD";
       if (symbol === "EOS") return "A";
-      if (symbol.includes(".")) return symbol.split(".").pop();
       return symbol;
     }
 
@@ -385,7 +383,7 @@
 
     function formatUSD(val) {
       if (val == null || isNaN(val)) return '—';
-      if (val < 0.0001) return `$${val.toExponential(4)}`;
+      if (val < 0.0001) return `$${val.toFixed(8)}`;
       if (val < 0.01) return `$${val.toFixed(6)}`;
       if (val < 1) return `$${val.toFixed(4)}`;
       return `$${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -415,10 +413,10 @@
 
     async function fetchBlockchainData() {
       try {
-        // Query Liquidity Pools
-        const rawPools = await sendRpcCall("get_objects", [POOL_IDS]);
+        // Query Liquidity Pools, and the USD feed with them
+        const [usdFeed, ...rawPools] = await sendRpcCall("get_objects", [[PoolMath.USD_FEED.id, ...POOL_IDS]]);
         isConnected = true;
-        const validPools = (rawPools || []).filter(p => p !== null);
+        const validPools = rawPools.filter(p => p !== null);
 
         // Collect Asset & Dynamic Data IDs
         const assetIds = new Set();
@@ -471,9 +469,8 @@
           };
         });
 
-        // Reference BTS/USDT Price (Pool 1.19.48)
-        const refPool = poolsData.find(p => p.id === "1.19.48");
-        const btsUsdPrice = refPool && refPool.assetA.real > 0 ? (refPool.assetB.real / refPool.assetA.real) : 0.003;
+        // Without a valid feed there is no USD price: those values show as a dash
+        const btsUsdPrice = PoolMath.btsUsdFromFeed(usdFeed) || NaN;
 
         poolsData.forEach(p => {
           p.lpValueUSD = p.lpValueBTS * btsUsdPrice;
